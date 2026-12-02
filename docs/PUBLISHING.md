@@ -10,7 +10,7 @@
 
 `vp run release:dry-run` builds and lists what `vp pm publish` would publish, without publishing or tagging. Under trusted publishing pnpm attaches provenance on its own for a public repository.
 
-Every release job first needs `verify-lockfile` (`gh actions-lock --verify`). The jobs install with `--ignore-scripts`, set `pnpm_config_verify_deps_before_run: "false"` and use no cache, so no dependency script or cached artefact reaches a job holding `id-token: write`. The build needs no `prepare`: the Effect patch only adds diagnostics.
+The release jobs install with `--ignore-scripts`, set `pnpm_config_verify_deps_before_run: "false"` and use no cache, so no dependency script or cached artefact reaches a job holding `id-token: write`. The build needs no `prepare`: the Effect patch only adds diagnostics.
 
 ## One-time owner setup
 
