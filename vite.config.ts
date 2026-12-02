@@ -264,7 +264,6 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#check",
           "@thomasfosterau/effect-drizzle-ext-pg#check",
-          "@thomasfosterau/effect-drizzle-ext-kit#check",
           "@effect-drizzle-ext/dist-consumer#check",
         ],
         cache: false,
@@ -281,7 +280,6 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#docgen",
           "@thomasfosterau/effect-drizzle-ext-pg#docgen",
-          "@thomasfosterau/effect-drizzle-ext-kit#docgen",
         ],
         cache: false,
       },
@@ -319,7 +317,6 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#build",
           "@thomasfosterau/effect-drizzle-ext-pg#build",
-          "@thomasfosterau/effect-drizzle-ext-kit#build",
         ],
         cache: false,
       },
@@ -329,7 +326,6 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#build",
           "@thomasfosterau/effect-drizzle-ext-pg#build",
-          "@thomasfosterau/effect-drizzle-ext-kit#build",
         ],
         cache: false,
       },
