@@ -37,10 +37,6 @@
         "patterns": ["packages/pg/**"]
       },
       {
-        "name": "kit",
-        "patterns": ["packages/kit/**"]
-      },
-      {
         "name": "dist-consumer",
         "patterns": ["tests/dist-consumer/**"]
       }
@@ -53,10 +49,6 @@
       {
         "from": "pg",
         "allow": ["core"]
-      },
-      {
-        "from": "kit",
-        "allow": ["pg"]
       },
       {
         "from": "dist-consumer",

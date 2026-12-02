@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first; this file adds only what is specific to agents. Each package's `AGENTS.md` ([core](packages/core/AGENTS.md), [pg](packages/pg/AGENTS.md), [kit](packages/kit/AGENTS.md)) holds its boundary and invariants: read it before changing that package.
+Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first; this file adds only what is specific to agents. Each package's `AGENTS.md` ([core](packages/core/AGENTS.md) and [pg](packages/pg/AGENTS.md)) holds its boundary and invariants: read it before changing that package.
 
 ## Process
 

@@ -1444,7 +1444,7 @@ export class ExtrasDriftError extends Schema.TaggedError<ExtrasDriftError>()("Ex
       `Extras drift detected against the recorded state (${where}): ` +
       `${this.statements.length} statement(s) would be generated:\n\n` +
       this.statements.map((statement) => `  ${statement}`).join("\n") +
-      "\n\nFix: run generateMigrations (effect-drizzle-kit generate) and commit what it writes " +
+      "\n\nFix: run generateMigrations and commit what it writes " +
       "(with renames for a renamed domain, type or attribute, or recordOnly for a change it refuses)."
     );
   }
