@@ -18,13 +18,14 @@ catalog:
   # `@typescript/native` and `vite-plus`, after checking the `components` table
   # in node_modules/@effect/tsgo/dist/effect-tsgo.cjs.
   "@effect/tsgo": 0.73.4
-  "@effect/sql-pg": 4.1.5
-  "@effect/vitest": 4.1.5
-  "@effect/platform-node": 4.1.5
+  "@effect/sql-pg": 4.2.0
+  "@effect/vitest": 4.2.0
+  "@effect/platform-node": 4.2.0
   "@testcontainers/postgresql": ^12.2.2
-  # A dependency, not a peer: pure Schema helpers with no service identity.
-  # Both 0.x lines export identical declarations for what core imports.
-  "@thomasfosterau/effect-ext": ^0.4.0
+  # A dependency, not a peer: pure Schema helpers and `Query`, with no
+  # service identity. Both 0.x lines export identical declarations for what
+  # core imports; 0.5 is the first with `Query`'s `Exists`.
+  "@thomasfosterau/effect-ext": ^0.5.0 || ^0.6.0
   # effect-drizzle-ext-domain's kernel. Exact while it is pre-0.1.
   "@thomasfosterau/effect-domain": 0.0.0
   "@thomasfosterau/effect-jsonapi": ^0.22.2
@@ -36,7 +37,7 @@ catalog:
   # Always the drizzle-orm pin.
   drizzle-kit: 1.0.0-rc.6
   "@enfect/oxlint": 0.10.0
-  effect: 4.1.5
+  effect: 4.2.0
   fallow: 3.48.0
   # TypeScript 6/7 side by side: `typescript` is the TS6 JS API (bin `tsc6`)
   # for JS-API consumers; `@typescript/native` is TS7 (bin `tsc`), which
@@ -62,7 +63,8 @@ catalogs:
     "@thomasfosterau/effect-domain": 0.0.0 || ^0.1.0
     drizzle-kit: ">=1.0.0-rc.6"
     drizzle-orm: ">=1.0.0-rc.6"
-    effect: ^4.0.0
+    # effect-ext, core's `Query`, peers on effect ^4.2.0.
+    effect: ^4.2.0
     # Optional peer of the pg package's `./testing` Testcontainers fallback.
     "@testcontainers/postgresql": ">=12"
 
