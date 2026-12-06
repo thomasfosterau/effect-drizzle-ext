@@ -120,6 +120,8 @@ export default defineConfig({
           "packages/core/src/Update.ts",
           "packages/pg/src/Chain.ts",
           "packages/pg/src/internal/locate.ts",
+          "packages/domain/src/InstanceRepository.ts",
+          "packages/domain/src/OntologyTree.ts",
         ],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
@@ -135,6 +137,19 @@ export default defineConfig({
         rules: {
           "effect/no-chained-type-assertions": "off",
           "effect/avoid-any": "off",
+        },
+      },
+      // An ontology's level names are runtime strings, so the tree and chain
+      // types computed from them collapse (a refinement target types as
+      // `never`): `OntologyTree` and `InstanceRepository` each erase them once,
+      // at a `// SAFETY:` cast, to the operations every leaf has. A leaf's row
+      // is keyed by the aggregate's field names, its values the columns'.
+      {
+        files: ["packages/domain/src/InstanceRepository.ts", "packages/domain/src/OntologyTree.ts"],
+        rules: {
+          "effect/no-chained-type-assertions": "off",
+          "effect/avoid-any": "off",
+          "effect/no-unsafe-dictionary-type": "off",
         },
       },
       // The replay seam of `./QueryFunctions`: a deferred query records
@@ -167,6 +182,7 @@ export default defineConfig({
           "packages/pg/src/PgDatabase.ts",
           "packages/pg/src/Testing.ts",
           "packages/pg/src/Chain.ts",
+          "packages/domain/src/InstanceRepository.ts",
           "packages/core/tests/versioned-chain.test.ts",
           "packages/core/tests/update.test.ts",
           "packages/pg/tests/query-functions.test.ts",
@@ -185,6 +201,7 @@ export default defineConfig({
           "**/vitest.config.ts",
           "**/vitest.integration.config.ts",
           "packages/pg/tests/integration/global-setup.ts",
+          "packages/domain/tests/integration/global-setup.ts",
         ],
         rules: {
           "effect/avoid-node-imports": "off",
@@ -264,6 +281,7 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#check",
           "@thomasfosterau/effect-drizzle-ext-pg#check",
+          "@thomasfosterau/effect-drizzle-ext-domain#check",
           "@effect-drizzle-ext/dist-consumer#check",
         ],
         cache: false,
@@ -280,6 +298,7 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#docgen",
           "@thomasfosterau/effect-drizzle-ext-pg#docgen",
+          "@thomasfosterau/effect-drizzle-ext-domain#docgen",
         ],
         cache: false,
       },
@@ -337,8 +356,15 @@ export default defineConfig({
   },
   test: {
     // One entry per package's `vitest.integration.config.ts`.
-    projects: ["./packages/pg/vitest.integration.config.ts"],
-    globalSetup: ["packages/pg/tests/integration/global-setup.ts"],
+    projects: [
+      "./packages/pg/vitest.integration.config.ts",
+      "./packages/domain/vitest.integration.config.ts",
+    ],
+    // In order: pg's provisions the database, domain's adds its fixture schema.
+    globalSetup: [
+      "packages/pg/tests/integration/global-setup.ts",
+      "packages/domain/tests/integration/global-setup.ts",
+    ],
     maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 2),
   },
 });

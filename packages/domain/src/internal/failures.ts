@@ -1,0 +1,77 @@
+/** How a chain write's failures become the kernel's: a conflict, a named constraint, or a driver failure. */
+import { type ClassifiedError, classifyError } from "@thomasfosterau/effect-drizzle-ext/Errors";
+import type * as Chain from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
+import {
+  ConstraintViolated,
+  type TransientFailure,
+  VersionConflict,
+} from "@thomasfosterau/effect-domain/Errors";
+import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
+import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import { fromDriverError } from "../Transaction.ts";
+
+/** The failures a chain write reports when another writer got there first, or the id is taken. */
+export type ChainConflict =
+  | Chain.NodeAlreadyExists
+  | Chain.NodeNotFound
+  | Chain.StaleVersion
+  | Chain.VersionConflict;
+
+/** Whether a chain write's failure is a {@link ChainConflict} rather than the driver's `E`. */
+const isChainConflict = <E>(error: E | ChainConflict): error is ChainConflict =>
+  P.isTagged(error, "NodeAlreadyExists") ||
+  P.isTagged(error, "NodeNotFound") ||
+  P.isTagged(error, "StaleVersion") ||
+  P.isTagged(error, "VersionConflict");
+
+/** What a classified violation says about the constraint it broke; a NOT NULL names none. */
+interface ViolationFacts {
+  readonly constraint: Option.Option<string>;
+  readonly table: Option.Option<string>;
+  readonly detail: Option.Option<string>;
+}
+
+const factsOf: (error: ClassifiedError) => Option.Option<ViolationFacts> =
+  Match.type<ClassifiedError>().pipe(
+    Match.tag("UniqueViolation", "ForeignKeyViolation", ({ constraint, table, detail }) =>
+      Option.some({ constraint, table, detail }),
+    ),
+    Match.tag("CheckViolation", "ExclusionViolation", ({ constraint, table }) =>
+      Option.some({ constraint, table, detail: Option.none() }),
+    ),
+    Match.orElse(() => Option.none()),
+  );
+
+/**
+ * A write's failure for instance `id` of `aggregate`: a chain conflict is
+ * `VersionConflict` (`AGG-001`), a named constraint violation
+ * `ConstraintViolated` (`AGG-003`), and anything else whatever
+ * `fromDriverError` makes of it.
+ */
+export const fromWriteError = <E>(
+  aggregate: string,
+  id: string,
+  error: E | ChainConflict,
+): Effect.Effect<never, VersionConflict | ConstraintViolated | TransientFailure> =>
+  isChainConflict(error)
+    ? Effect.fail(new VersionConflict({ aggregate, id }))
+    : classifyError(error).pipe(
+        Option.flatMap(factsOf),
+        Option.flatMap(({ constraint, table, detail }) =>
+          Option.map(
+            constraint,
+            (name) =>
+              new ConstraintViolated({
+                aggregate,
+                id,
+                constraint: name,
+                table,
+                detail,
+                cause: error,
+              }),
+          ),
+        ),
+        Option.match({ onNone: () => fromDriverError(error), onSome: Effect.fail }),
+      );

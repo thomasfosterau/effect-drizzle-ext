@@ -25,6 +25,8 @@ catalog:
   # A dependency, not a peer: pure Schema helpers with no service identity.
   # Both 0.x lines export identical declarations for what core imports.
   "@thomasfosterau/effect-ext": ^0.4.0
+  # effect-drizzle-ext-domain's kernel. Exact while it is pre-0.1.
+  "@thomasfosterau/effect-domain": 0.0.0
   "@thomasfosterau/effect-jsonapi": ^0.22.2
   "@types/node": ^26.6.11
   # Must equal the vitest that vite-plus bundles (see `vitest` below).
@@ -56,6 +58,8 @@ catalogs:
     "@effect/sql-pg": ^4.0.0
     "@effect/platform-node": ^4.0.0
     "@thomasfosterau/effect-jsonapi": ">=0.16.0"
+    # 0.0.0 is the bootstrap release of the code 0.1.0 ships.
+    "@thomasfosterau/effect-domain": 0.0.0 || ^0.1.0
     drizzle-kit: ">=1.0.0-rc.6"
     drizzle-orm: ">=1.0.0-rc.6"
     effect: ^4.0.0
