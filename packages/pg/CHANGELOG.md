@@ -1,5 +1,18 @@
 # @thomasfosterau/effect-drizzle-ext-pg
 
+## 0.10.0
+
+### Minor Changes
+
+- [#298](https://github.com/thomasfosterau/effect-drizzle-ext/pull/298) [`e17a5b3`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/e17a5b3ec807f94242ed8cad4e7ac4b6e8ed3e56) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./Compile`: an effect-ext `Query` compiled to a Drizzle `WHERE`, `ORDER BY`, `LIMIT` and `OFFSET` over a table's or view's columns, with `Exists` as a correlated subquery over a relationship, nested struct paths in a joined table as correlated scalar subqueries, a `tiebreak` for a total order and keyset pages (`after`, `cursor`). It selects the rows `Query.run` returns, in the same order.
+  
+  **Breaking:** the `effect` peer is now `^4.2.0`, since effect-ext 0.5, which `./Compile` needs for `Query`'s `Exists`, peers on it. effect-ext moves to `^0.5.0 || ^0.6.0`.
+
+### Patch Changes
+
+- Updated dependencies [[`e17a5b3`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/e17a5b3ec807f94242ed8cad4e7ac4b6e8ed3e56)]:
+  - @thomasfosterau/effect-drizzle-ext@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
