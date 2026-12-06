@@ -17,8 +17,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { type ChainConflict, fromWriteError } from "./internal/failures.ts";
-import { currentTransaction, fromDriverError } from "./Transaction.ts";
+import type { ChainConflict } from "./internal/failures.ts";
+import { onChain } from "./internal/onChain.ts";
 
 /**
  * How {@link layer} maps between an aggregate's state and the leaf's columns.
@@ -83,17 +83,11 @@ export const layer = <
   const { chain, CurrentTransaction, fromRow, toRow } = options;
   const actor = options.actor;
   const encode = Schema.encodeSync(aggregate.id);
-  /** Runs a chain operation on the open transaction. */
-  const onTransaction = <A, E2>(operation: Effect.Effect<A, E2, I>) =>
-    Effect.provideServiceEffect(
-      operation,
-      CurrentTransaction,
-      currentTransaction(CurrentTransaction, `${aggregate.name} repository`),
-    );
+  const chainOps = onChain(CurrentTransaction, aggregate.name);
 
   const load = Effect.fn(`${aggregate.name}.load`)(function* (id: Id) {
     const key = encode(id);
-    return yield* onTransaction(
+    return yield* chainOps.read(
       Effect.gen(function* () {
         const head = yield* chain.head(key);
         if (Option.isNone(head) || head.value.action === "delete") {
@@ -102,7 +96,7 @@ export const layer = <
         const snapshot = yield* Effect.orDie(chain.getVersion(key, head.value.version));
         return Option.some({ state: fromRow(snapshot, id), version: head.value.version });
       }),
-    ).pipe(Effect.catch(fromDriverError));
+    );
   });
 
   const save = Effect.fn(`${aggregate.name}.save`)(function* ({
@@ -116,10 +110,7 @@ export const layer = <
       onNone: () => chain.create({ id: key, state: row, actor }),
       onSome: (expectedVersion) => chain.update({ id: key, patch: row, actor, expectedVersion }),
     });
-    const written = yield* onTransaction(write).pipe(
-      Effect.catch((error) => fromWriteError(aggregate.name, key, error)),
-    );
-    return written.version;
+    return yield* chainOps.write(key, write);
   });
 
   return Layer.succeed(aggregate.Repository, aggregate.Repository.of({ load, save }));

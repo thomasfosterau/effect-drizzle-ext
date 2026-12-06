@@ -19,11 +19,11 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import { type ChainConflict, fromWriteError } from "./internal/failures.ts";
+import type { ChainConflict } from "./internal/failures.ts";
+import { onChain } from "./internal/onChain.ts";
 import type { ChainTables, VersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import type { OntologySpec } from "./OntologyTree.ts";
 import { STATEMENTS_FIELD } from "./OntologyTree.ts";
-import { currentTransaction, fromDriverError } from "./Transaction.ts";
 
 /** A row of a leaf's chain state: every column on its path, by field key. */
 type Row = Readonly<Record<string, unknown>>;
@@ -153,12 +153,7 @@ export const layer = <
   const leafOf = (name: string): Effect.Effect<LeafStore<E, I>> =>
     orDefect(R.get(chain, name), `no chain for type ${name}: derive the tree with OntologyTree`);
 
-  const onTransaction = <A, E2>(operation: Effect.Effect<A, E2, I>) =>
-    Effect.provideServiceEffect(
-      operation,
-      CurrentTransaction,
-      currentTransaction(CurrentTransaction, `${aggregate.name} repository`),
-    );
+  const chainOps = onChain(CurrentTransaction, aggregate.name);
 
   /** The member types holding a live node at `key`, each with its snapshot. */
   const holders = (key: string) =>
@@ -190,7 +185,7 @@ export const layer = <
 
   const load = Effect.fn(`${aggregate.name}.load`)(function* (id: Id) {
     const key = encode(id);
-    return yield* onTransaction(
+    return yield* chainOps.read(
       Effect.gen(function* () {
         const found = yield* Effect.map(holders(key), mostSpecific);
         if (Option.isNone(found)) {
@@ -212,7 +207,7 @@ export const layer = <
           version: snapshot.version,
         });
       }),
-    ).pipe(Effect.catch(fromDriverError));
+    );
   });
 
   /** Every column of `type`'s path: the instance's value, `null` when absent, and the statements' hash. */
@@ -269,10 +264,7 @@ export const layer = <
         expectedVersion,
       });
     });
-    const written = yield* onTransaction(write()).pipe(
-      Effect.catch((error) => fromWriteError(aggregate.name, key, error)),
-    );
-    return written.version;
+    return yield* chainOps.write(key, write());
   });
 
   return Layer.succeed(aggregate.Repository, aggregate.Repository.of({ load, save }));
