@@ -8,7 +8,6 @@
 
 import {
   and,
-  Column,
   eq,
   gt,
   gte,
@@ -23,7 +22,6 @@ import {
   sql,
   type SQLWrapper,
 } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
 import * as Arr from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -31,38 +29,23 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import type { Comparand, CompareOperator, Predicate, Value } from "./Predicate.ts";
 import { isNow } from "./Predicate.ts";
+import { codePoint, isStringColumn, isUuidColumn, type ReadColumn } from "./internal/columns.ts";
 
 /**
  * A column a predicate reads: a Drizzle column, or an aliased expression a
  * view projects.
  */
-export type WhereColumn = PgColumn | SQL.Aliased;
+export type WhereColumn = ReadColumn;
 
 /** The columns a predicate renders over, by the name its nodes use. */
 export type WhereColumns = { readonly [column: string]: WhereColumn };
-
-/** The column a field decodes through: itself, or an aliased expression's `mapWith` column. */
-const decoderOf = (column: WhereColumn): Option.Option<Column> => {
-  if (!is(column, SQL.Aliased)) return Option.some(column);
-  const decoder = P.hasProperty(column.sql, "decoder") ? column.sql.decoder : undefined;
-  return is(decoder, Column) ? Option.some(decoder) : Option.none();
-};
-
-/** Whether a column decodes to a string, and so compares and sorts by code point. */
-const isStringColumn = (column: WhereColumn): boolean =>
-  Option.exists(decoderOf(column), (decoder) => decoder.dataType.split(" ")[0] === "string");
 
 /**
  * The operand an equality or set test reads: a `uuid` column as its text, so
  * a value that is no UUID compares unequal instead of failing the query.
  */
 const operand = (column: WhereColumn): WhereColumn | SQL =>
-  Option.exists(decoderOf(column), (decoder) => decoder.getSQLType() === "uuid")
-    ? sql`(${column})::text`
-    : column;
-
-/** A column's code-point form: `col::text COLLATE "C"`. */
-const codePoint = (column: WhereColumn): SQL => sql`(${column})::text COLLATE "C"`;
+  isUuidColumn(column) ? sql`(${column})::text` : column;
 
 const operators = {
   eq: "=",
