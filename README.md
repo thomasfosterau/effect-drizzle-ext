@@ -41,6 +41,7 @@ export const { Database, CurrentTransaction, transact, readHandle } = makePgData
 | --- | --- |
 | [`@thomasfosterau/effect-drizzle-ext`](packages/core/README.md) | Schema → column derivation, versioned chains, error classification, sorting, pagination and transaction combinators. Peers: `effect`, `drizzle-orm`. |
 | [`@thomasfosterau/effect-drizzle-ext-pg`](packages/pg/README.md) | The `@effect/sql-pg` binding: `Database` services, test runner and provisioning, migration runner, schema guards. |
+| [`@thomasfosterau/effect-drizzle-ext-domain`](packages/domain/README.md) (not yet published) | effect-domain's `Transaction`, repositories and `Outbox` on PostgreSQL, with an ontology's types as a level tree. |
 
 Guides are in [`docs/`](docs/); the API reference is each export's doc comment.
 

@@ -1,0 +1,95 @@
+{
+  "name": "@thomasfosterau/effect-drizzle-ext-domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "@thomasfosterau/effect-domain on PostgreSQL over effect-drizzle-ext: a Transaction over transact (SAVEPOINT nesting), repositories on version chains (an ontology's root aggregates with refinement as a chain move, and open statements as documents), tables derived from the ontology, and the outbox.",
+  "keywords": [
+    "aggregate",
+    "ddd",
+    "drizzle",
+    "effect",
+    "outbox",
+    "postgres"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-drizzle-ext/tree/trunk/packages/domain#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-drizzle-ext/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-drizzle-ext.git",
+    "directory": "packages/domain"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./ChainRepository": "./src/ChainRepository.ts",
+    "./InstanceRepository": "./src/InstanceRepository.ts",
+    "./OntologyTree": "./src/OntologyTree.ts",
+    "./Outbox": "./src/Outbox.ts",
+    "./Transaction": "./src/Transaction.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./ChainRepository": {
+        "types": "./dist/ChainRepository.d.ts",
+        "default": "./dist/ChainRepository.js"
+      },
+      "./InstanceRepository": {
+        "types": "./dist/InstanceRepository.d.ts",
+        "default": "./dist/InstanceRepository.js"
+      },
+      "./OntologyTree": {
+        "types": "./dist/OntologyTree.d.ts",
+        "default": "./dist/OntologyTree.js"
+      },
+      "./Outbox": {
+        "types": "./dist/Outbox.d.ts",
+        "default": "./dist/Outbox.js"
+      },
+      "./Transaction": {
+        "types": "./dist/Transaction.d.ts",
+        "default": "./dist/Transaction.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-drizzle-ext": "workspace:^",
+    "@thomasfosterau/effect-drizzle-ext-pg": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-domain": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@effect/sql-pg": "catalog:peers",
+    "@thomasfosterau/effect-domain": "catalog:peers",
+    "drizzle-orm": "catalog:peers",
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

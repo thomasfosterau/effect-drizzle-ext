@@ -3,7 +3,9 @@
   "entry": [
     "packages/*/tests/**/*.test.ts",
     "packages/pg/tests/integration/global-setup.ts",
+    "packages/domain/tests/integration/global-setup.ts",
     "packages/pg/vitest.integration.config.ts",
+    "packages/domain/vitest.integration.config.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/dist-consumer/scripts/*.ts",
     "**/vite.config.ts",
@@ -37,6 +39,10 @@
         "patterns": ["packages/pg/**"]
       },
       {
+        "name": "domain",
+        "patterns": ["packages/domain/**"]
+      },
+      {
         "name": "dist-consumer",
         "patterns": ["tests/dist-consumer/**"]
       }
@@ -49,6 +55,10 @@
       {
         "from": "pg",
         "allow": ["core"]
+      },
+      {
+        "from": "domain",
+        "allow": ["core", "pg"]
       },
       {
         "from": "dist-consumer",
