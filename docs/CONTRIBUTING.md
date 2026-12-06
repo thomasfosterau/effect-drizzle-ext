@@ -3,7 +3,7 @@
 ## Workflow
 
 - The main branch is `trunk`. Branch off it and open a pull request into it; squash-merge with a conventional prefix (`feat:`, `fix:`, `docs:`, `chore:`). Rebase onto `origin/trunk`; never merge `trunk` into your branch.
-- Open a draft PR early, and keep one PR per change, however large.
+- Open a draft PR early.
 - File an issue for anything out of scope rather than fixing it in passing or leaving a TODO. Keep issue bodies evergreen: edit the body as understanding improves.
 - Dependabot keeps dependencies current (see [Dependencies](#dependencies)).
 
