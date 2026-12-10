@@ -32,13 +32,13 @@
 - **Exports** follow Effect v4's layout: `index.ts` re-exports PascalCase module namespaces (`export * as Query from "./Query.ts"`), and each module is also importable through a PascalCase subpath (`./Query`). Implementation detail lives in `src/internal/` (camelCase) and is never a subpath. A root that must stay free of a peer (core's Drizzle-free root, pg's optional `drizzle-kit`) re-exports only the modules that keep it so.
 - **Lint.** Fix findings in code. No inline disables; a site that genuinely can't take the fix gets a scoped override in `vite.config.ts` with its reason.
 - **Comments.** A file-level comment only for real context, under 50 words. Doc comments where they add to IntelliSense, not restating the signature; every `@example` must compile and run under `vp run docgen`. Inline comments only for the non-obvious. No references to issues, PRs or history.
-- **Tests** import from `vite-plus/test`; Effect tests use `@effect/vitest`'s `it.effect`. Test logic and edge cases, not what the type system or a lint enforces. Don't lower coverage thresholds.
+- **Tests** follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md) and import from `vite-plus/test`; Effect tests use `@effect/vitest`'s `it.effect`. Test logic and edge cases, not what the type system or a lint enforces. Don't lower coverage thresholds.
 
 ## Before pushing
 
 Run `vp run ci`, or one at a time: `vp check`, `vp run check`, `vp run -r test:unit`, `vp run test:integration` (PostgreSQL or Docker), `vp run -r build`, `vp run docgen`, `pnpm audit --audit-level high` (network). Say in the PR body which couldn't run.
 
-CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `latest` against a PostgreSQL service container, with no secrets. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and builds) on `latest`, against a PostgreSQL service container, with no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 
 ## Dependencies
 

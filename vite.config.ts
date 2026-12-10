@@ -273,6 +273,12 @@ export default defineConfig({
         ].join(" && "),
         cache: false,
       },
+      // The `latest` CI leg: only what runs on Node, so the Node-independent
+      // gates run once (create's docs/testing.md).
+      "ci:node": {
+        command: "vp run -r test:unit && vp run test:integration && vp run -r build",
+        cache: false,
+      },
       // Every package's `check`, plus the dist-consumer check against the
       // emitted declarations, then the root configs (tsconfig.config.json),
       // which no package covers.
