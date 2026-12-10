@@ -18,11 +18,17 @@ permissions: {}
 
 jobs:
   ci:
-    name: ci (node ${{ matrix.node }})
+    name: ci (node ${{ matrix.node }}${{ matrix.drizzle && format(', drizzle {0}', matrix.drizzle) || '' }})
     strategy:
       fail-fast: false
       matrix:
         node: [lts, latest]
+        # Empty: the catalog's drizzle pin. The extra leg installs the older
+        # release the peer range still takes.
+        drizzle: [""]
+        include:
+          - node: lts
+            drizzle: 1.0.0-rc.5
     runs-on: ubuntu-latest
     # The integration suite's server; its global setup creates a fresh
     # database inside it per run.
@@ -60,8 +66,16 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
-          key: vp-task-v1-${{ runner.os }}-node-${{ matrix.node }}-${{ github.sha }}
+          key: vp-task-v1-${{ runner.os }}-node-${{ matrix.node }}-${{ matrix.drizzle }}-${{ github.sha }}
           restore-keys: |
-            vp-task-v1-${{ runner.os }}-node-${{ matrix.node }}-
-      # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
-      - run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}
+            vp-task-v1-${{ runner.os }}-node-${{ matrix.node }}-${{ matrix.drizzle }}-
+      - name: Install drizzle-orm and drizzle-kit ${{ matrix.drizzle }}
+        if: matrix.drizzle != ''
+        env:
+          DRIZZLE: ${{ matrix.drizzle }}
+        run: |
+          sed -i -E "s/^  (drizzle-(orm|kit)): .*/  \1: ${DRIZZLE}/" pnpm-workspace.yaml
+          vp install --no-frozen-lockfile
+      # Format, lint and type checks don't depend on Node: the latest leg runs
+      # only ci:node, and a drizzle leg ci:drizzle.
+      - run: vp run ${{ matrix.drizzle != '' && 'ci:drizzle' || (matrix.node == 'lts' && 'ci' || 'ci:node') }}

@@ -49,9 +49,9 @@ Both output `PgClient | SqlClient` — that is what `@effect/sql-pg`'s own `PgCl
 
 ### Binary codecs and Drizzle (read this before upgrading the driver)
 
-`@effect/sql-pg` talks to PostgreSQL in the **binary** protocol only, and decodes each column by OID. `drizzle-orm@1.0.0-rc.6`, which this package is built against, no longer selects the types that format breaks as `::text` (rc.5 did), so a bare select of these columns fails to decode or comes back in another shape. Select them through a cast instead:
+`@effect/sql-pg` talks to PostgreSQL in the **binary** protocol only, and decodes each column by OID. `drizzle-orm@1.0.0-rc.5` selects the types that format breaks as `::text`, so a bare select reads each one. `1.0.0-rc.6` no longer does, so there a bare select of these columns fails to decode or comes back in another shape. Select them through a cast instead, which reads the same under both:
 
-| Column | Bare select over `@effect/sql-pg` | Select instead |
+| Column | Bare select over `@effect/sql-pg` (rc.6) | Select instead |
 | --- | --- | --- |
 | enum array | fails to decode | ``sql<ReadonlyArray<string>>`${column}::text[]` `` |
 | `vector` | fails (drizzle marks it unsupported) | ``sql<ReadonlyArray<number>>`${column}::real[]` `` |
@@ -59,7 +59,7 @@ Both output `PgClient | SqlClient` — that is what `@effect/sql-pg`'s own `PgCl
 | `regconfig` (core's `Search.regconfig`) | fails to decode (the value is an OID) | `Search.configName(column)` |
 | `interval` | `@effect/sql-pg`'s interval object, not the string Drizzle's type says | ``sql<string>`${column}::text` `` |
 
-Scalar enums, `time`, `timestamptz` and `bigint({ mode: "string" })` read back as Drizzle's types say. `tests/integration/binary-reads.test.ts` pins both halves of the table, so it fails when a drizzle-orm release reads these types itself again.
+Scalar enums, `time`, `timestamptz` and `bigint({ mode: "string" })` read back as Drizzle's types say. `tests/integration/binary-reads.test.ts` pins both halves of the table against the installed drizzle-orm, so it fails when a release after rc.6 reads these types itself again.
 
 For a column type it still doesn't cover, use a per-client codec registry. Both helpers forward two optional `@effect/sql-pg` options for it:
 

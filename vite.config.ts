@@ -279,6 +279,14 @@ export default defineConfig({
         command: "vp run -r test:unit && vp run test:integration && vp run -r build",
         cache: false,
       },
+      // A CI leg on another drizzle release the peer range takes: what
+      // depends on drizzle's types and behaviour (the drift gate's snapshot
+      // format, the binary reads), not the format, lint or builds.
+      "ci:drizzle": {
+        command:
+          "vp run --concurrency-limit 2 check && vp run -r test:unit && vp run test:integration",
+        cache: false,
+      },
       // Every package's `check`, plus the dist-consumer check against the
       // emitted declarations, then the root configs (tsconfig.config.json),
       // which no package covers.
