@@ -16,6 +16,9 @@ export * as Documents from "./Documents.ts";
 /** External-id mappings; the same module as the `./ExternalIds` subpath. */
 export * as ExternalIds from "./ExternalIds.ts";
 
+/** Generated JSON-path arrays and their index; the same module as the `./JsonPath` subpath. */
+export * as JsonPath from "./JsonPath.ts";
+
 /** The migration runner; the same module as the `./Migrations` subpath. */
 export * as Migrations from "./Migrations.ts";
 
