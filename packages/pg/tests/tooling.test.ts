@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import { ChildProcess } from "effect/process";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
 import { afterAll, afterEach, assert, describe, expect, it, vi } from "vite-plus/test";
+import { copyFixtureChain } from "./drizzle-release.ts";
 import * as fixtureSchema from "./fixtures/schema.ts";
 import {
   checkBaseAncestry,
@@ -58,10 +59,22 @@ const entry = (dir: string, id: string, ...prevIds: string[]): SnapshotEntry => 
 
 // ── checkMigrationDrift ──────────────────────────────────────────────────
 
+/** The fixture chain in the installed drizzle-kit's format, in a scratch directory removed when the scope closes. */
+const fixtureChain = Effect.fn("fixtureChain")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const dir = yield* fs.makeTempDirectoryScoped();
+  yield* copyFixtureChain(FIXTURE_MIGRATIONS, dir);
+  return dir;
+});
+
 describe("checkMigrationDrift", () => {
   it("passes on the committed fixture chain", async () => {
     const report = await run(
-      checkMigrationDrift({ schema: fixtureSchema, migrationsDir: FIXTURE_MIGRATIONS }),
+      Effect.scoped(
+        Effect.flatMap(fixtureChain(), (migrationsDir) =>
+          checkMigrationDrift({ schema: fixtureSchema, migrationsDir }),
+        ),
+      ),
     );
     expect(report).toEqual({ snapshots: 15, baseRef: Option.none() });
   });
@@ -88,7 +101,11 @@ describe("checkMigrationDrift", () => {
       gadget: fixtureSchema.fixture.table("gadget", { id: uuid("id").primaryKey() }),
     };
     const error = await run(
-      Effect.flip(checkMigrationDrift({ schema: drifted, migrationsDir: FIXTURE_MIGRATIONS })),
+      Effect.scoped(
+        Effect.flatMap(fixtureChain(), (migrationsDir) =>
+          Effect.flip(checkMigrationDrift({ schema: drifted, migrationsDir })),
+        ),
+      ),
     );
     expect(error).toBeInstanceOf(MigrationDriftError);
     if (!(error instanceof MigrationDriftError)) throw error;

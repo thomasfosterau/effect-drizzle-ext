@@ -41,15 +41,11 @@ import {
   renderRecordOnlyMigration,
   toExtrasState,
 } from "../src/Tooling.ts";
+import { copyFixtureChain, drizzleKitCommand } from "./drizzle-release.ts";
 import * as fixtureSchema from "./fixtures/schema.ts";
 
 const PACKAGE_DIR = `${import.meta.dirname}/..`;
 const FIXTURE_MIGRATIONS = `${import.meta.dirname}/fixtures/migrations`;
-/** drizzle-kit's own bin, run with this Node: the package has no `.bin` of its own under pnpm's hoisting. */
-const DRIZZLE_KIT = [
-  process.execPath,
-  decodeURIComponent(new URL("bin.js", import.meta.resolve("drizzle-kit")).pathname),
-] as const;
 
 const runtime = ManagedRuntime.make(NodeServices.layer);
 afterAll(() => runtime.dispose());
@@ -62,7 +58,7 @@ const run = <A, E>(
 const scratchChain = Effect.fn("scratchChain")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped();
-  yield* fs.copy(FIXTURE_MIGRATIONS, dir, { overwrite: true });
+  yield* copyFixtureChain(FIXTURE_MIGRATIONS, dir);
   return dir;
 });
 
@@ -560,6 +556,7 @@ describe("generateExtrasMigration", () => {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           const extras = { extensions: [vector], domains: [email] };
           const drift = yield* Effect.flip(checkExtrasDrift({ extras, migrationsDir: dir }));
           const written = yield* generateExtrasMigration({
@@ -568,7 +565,7 @@ describe("generateExtrasMigration", () => {
             migrationsDir: dir,
             name: "extras",
             drizzleKit: { schema: "tests/fixtures/schema.ts" },
-            command: DRIZZLE_KIT,
+            command,
             cwd: PACKAGE_DIR,
           });
           assert(Option.isSome(written));
@@ -578,7 +575,7 @@ describe("generateExtrasMigration", () => {
             migrationsDir: dir,
             name: "extras-again",
             drizzleKit: { schema: "tests/fixtures/schema.ts" },
-            command: DRIZZLE_KIT,
+            command,
             cwd: PACKAGE_DIR,
           });
           return {
@@ -624,6 +621,7 @@ describe("generateExtrasMigration", () => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           const before = yield* fs.readDirectory(dir);
           const error = yield* Effect.flip(
             generateExtrasMigration({
@@ -632,7 +630,7 @@ describe("generateExtrasMigration", () => {
               migrationsDir: dir,
               name: "dupe",
               drizzleKit: { schema: "tests/fixtures/schema.ts" },
-              command: DRIZZLE_KIT,
+              command,
               cwd: PACKAGE_DIR,
             }),
           );
@@ -650,6 +648,7 @@ describe("generateExtrasMigration", () => {
         Effect.gen(function* () {
           const path = yield* Path.Path;
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           const generate = (
             extras: Extras,
             name: string,
@@ -661,7 +660,7 @@ describe("generateExtrasMigration", () => {
               migrationsDir: dir,
               name,
               drizzleKit: { schema: "tests/fixtures/schema.ts" },
-              command: DRIZZLE_KIT,
+              command,
               cwd: PACKAGE_DIR,
               renames,
             });
@@ -690,10 +689,11 @@ describe("generateExtrasMigration", () => {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           const options = {
             migrationsDir: dir,
             drizzleKit: { schema: "tests/fixtures/schema.ts" },
-            command: DRIZZLE_KIT,
+            command,
             cwd: PACKAGE_DIR,
           } as const;
           yield* generateExtrasMigration({
@@ -767,6 +767,7 @@ describe("generateExtrasMigration", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           return yield* Effect.flip(
             generateExtrasMigration({
               phase: "before",
@@ -774,7 +775,7 @@ describe("generateExtrasMigration", () => {
               migrationsDir: dir,
               name: "broken",
               drizzleKit: { config: "does-not-exist.config.ts" },
-              command: DRIZZLE_KIT,
+              command,
               cwd: PACKAGE_DIR,
             }),
           );
@@ -798,12 +799,13 @@ describe("generateMigrations", () => {
         Effect.gen(function* () {
           const path = yield* Path.Path;
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           const written = yield* generateMigrations({
             extras,
             name: "slugs",
             migrationsDir: dir,
             drizzleKit: { schema: "tests/fixtures/schema.ts" },
-            command: DRIZZLE_KIT,
+            command,
             cwd: PACKAGE_DIR,
           });
           assert(Option.isSome(written.before) && Option.isSome(written.after));
@@ -811,7 +813,7 @@ describe("generateMigrations", () => {
             extras,
             migrationsDir: dir,
             drizzleKit: { schema: "tests/fixtures/schema.ts" },
-            command: DRIZZLE_KIT,
+            command,
             cwd: PACKAGE_DIR,
           });
           return {
@@ -841,6 +843,7 @@ describe("generateMigrations", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           return yield* Effect.flip(
             generateExtrasMigration({
               extras: { domains: [email], functions: [slugify] },
@@ -848,7 +851,7 @@ describe("generateMigrations", () => {
               name: "early",
               migrationsDir: dir,
               drizzleKit: { schema: "tests/fixtures/schema.ts" },
-              command: DRIZZLE_KIT,
+              command,
               cwd: PACKAGE_DIR,
             }),
           );
@@ -865,13 +868,14 @@ describe("generateMigrations", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const dir = yield* scratchChain();
+          const command = yield* drizzleKitCommand();
           yield* generateExtrasMigration({
             extras,
             phase: "before",
             name: "half",
             migrationsDir: dir,
             drizzleKit: { schema: "tests/fixtures/schema.ts" },
-            command: DRIZZLE_KIT,
+            command,
             cwd: PACKAGE_DIR,
           });
           return yield* Effect.flip(checkExtrasDrift({ extras, migrationsDir: dir }));

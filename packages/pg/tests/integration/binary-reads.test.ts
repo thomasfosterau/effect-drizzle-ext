@@ -1,20 +1,24 @@
 /**
  * The column types drizzle-orm 1.0.0-rc.6's `effect-postgres` driver can't
  * read over `@effect/sql-pg`'s binary protocol, each read instead through the
- * cast the overview guide documents.
+ * cast the overview guide documents. rc.5 cast them itself, so under rc.5 a
+ * bare select reads each one.
  *
  * @module packages/pg/tests/integration/binary-reads
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import * as Search from "@thomasfosterau/effect-drizzle-ext/Search";
 import { sql } from "drizzle-orm";
 import { integer, interval, macaddr, pgEnum, pgTable, vector } from "drizzle-orm/pg-core";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
 import { describe, expect } from "vite-plus/test";
 import { makePgDatabase, pgClientFromUrl } from "../../src/PgDatabase.ts";
 import { makeTestTransaction } from "../../src/Testing.ts";
+import { ormCastsBinaryReads } from "../drizzle-release.ts";
 import { testDatabaseUrl } from "./database-url.ts";
 
 const mood = pgEnum("br_mood", ["sad", "ok", "happy"]);
@@ -35,6 +39,7 @@ const databaseLayer = database.layer.pipe(
   Layer.provide(
     Layer.unwrap(Effect.map(testDatabaseUrl, (url) => pgClientFromUrl({ url, maxConnections: 1 }))),
   ),
+  Layer.merge(NodeServices.layer),
 );
 
 const seed = Effect.fn("seed")(function* () {
@@ -50,7 +55,7 @@ const seed = Effect.fn("seed")(function* () {
   return db;
 });
 
-describe("binary-protocol reads drizzle-orm rc.6 leaves to the driver", () => {
+describe("binary-protocol reads drizzle-orm leaves to the driver", () => {
   layer(databaseLayer, { excludeTestServices: true })((it) => {
     it.effect("reads each one through its documented cast", () =>
       Effect.gen(function* () {
@@ -81,20 +86,33 @@ describe("binary-protocol reads drizzle-orm rc.6 leaves to the driver", () => {
     );
 
     // A failed statement aborts its transaction, so each bare select gets its own.
-    it.effect("still fails a bare select of each column", () =>
+    const bareSelects = Effect.forEach(
+      [probe.moods, probe.embedding, probe.mac, probe.config, probe.span] as const,
+      (column) =>
+        inTestTransaction(
+          Effect.gen(function* () {
+            const db = yield* seed();
+            return yield* db.select({ value: column }).from(probe);
+          }),
+        ).pipe(Effect.result),
+      { concurrency: 1 },
+    );
+
+    it.effect("reads each bare select under rc.5, and fails or reshapes it under rc.6", () =>
       Effect.gen(function* () {
-        const failures = yield* Effect.forEach(
-          [probe.moods, probe.embedding, probe.mac, probe.config] as const,
-          (column) =>
-            inTestTransaction(
-              Effect.gen(function* () {
-                const db = yield* seed();
-                return yield* db.select({ value: column }).from(probe);
-              }),
-            ).pipe(Effect.isFailure),
-          { concurrency: 1 },
+        const results = yield* bareSelects;
+        const reads = results.map(
+          Result.match({
+            onFailure: () => "fails",
+            onSuccess: (rows) => rows[0]?.value,
+          }),
         );
-        expect(failures).toEqual([true, true, true, true]);
+        expect(reads).toEqual(
+          (yield* ormCastsBinaryReads)
+            ? [["ok", "happy"], [1.5, -2], "08:00:2b:01:02:03", "english", "1 day 02:00:00"]
+            : // The interval reads as `@effect/sql-pg`'s interval object, not the string Drizzle types.
+              ["fails", "fails", "fails", "fails", expect.not.stringContaining("")],
+        );
       }),
     );
   });

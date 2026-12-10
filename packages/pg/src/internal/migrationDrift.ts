@@ -66,13 +66,14 @@ const isPostgresSnapshot = (raw: unknown): raw is PostgresSnapshot =>
   Schema.is(PostgresSnapshotContract)(raw);
 
 /**
- * A version `"10"` snapshot, which drizzle-kit 1.0.0-rc.6 writes (and
- * `drizzle-kit up` upgrades a v8 or v9 chain to): a `base` or a `diff` over
- * its parents, so the state at one is rebuilt from the whole chain with
- * drizzle-kit's own `reconstruct`, which refuses a v9 chain.
+ * A chain snapshot: version `"9"`, which drizzle-kit 1.0.0-rc.5 writes, or
+ * `"10"`, which rc.6 writes (`drizzle-kit up` upgrades a v9 chain to it). A
+ * `base` or a `diff` over its parents, so the state at one is rebuilt from
+ * the whole chain with the installed drizzle-kit's own `reconstruct`, which
+ * reads only the version that release writes.
  */
 const ChainSnapshotContract = Schema.Struct({
-  version: Schema.Literal("10"),
+  version: Schema.Literals(["9", "10"]),
   dialect: Schema.Literal("postgres"),
   type: Schema.Literals(["base", "diff"]),
 });
@@ -477,7 +478,7 @@ const checkZeroDrift = Effect.fn("Tooling.checkZeroDrift")(function* (
     onSome: (entry) => `${label}/${entry.dir}/snapshot.json`,
   });
   // The state the latest snapshot records: a v8 snapshot is that state; a
-  // v10 one is rebuilt from the chain (every directory's snapshot, keyed by
+  // v9 or v10 one is rebuilt from the chain (every directory's snapshot, keyed by
   // directory name, as drizzle-kit's own folder reader keys them).
   const stateOf = (entry: ReadSnapshot): Option.Option<Effect.Effect<object, SchemaDiffError>> =>
     isPostgresSnapshot(entry.raw)
@@ -499,8 +500,8 @@ const checkZeroDrift = Effect.fn("Tooling.checkZeroDrift")(function* (
   if (Option.isNone(prevState)) {
     return [
       `${where} doesn't match a drizzle-kit snapshot contract \`generateMigration\` reads ` +
-        '(`version: "8"` with a `ddl` array, or `version: "10"` with `type` `base` / `diff`; `dialect: "postgres"`): ' +
-        "a stale snapshot (run `drizzle-kit up` on a v9 chain) or a hand-edited one.",
+        '(`version: "8"` with a `ddl` array, or `version: "9"` / `"10"` with `type` `base` / `diff`; `dialect: "postgres"`): ' +
+        "a stale (pre-v8) snapshot or a hand-edited one.",
     ];
   }
   const cur = yield* drizzleKit(() =>

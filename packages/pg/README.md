@@ -14,7 +14,7 @@ pnpm add @thomasfosterau/effect-drizzle-ext-pg @thomasfosterau/effect-drizzle-ex
 pnpm add --save-dev drizzle-kit @testcontainers/postgresql
 ```
 
-`effect` (`^4.0.0`), `drizzle-orm` (`>=1.0.0-rc.5`) and `@effect/sql-pg` (`^4.0.0`) are peer dependencies. The client constructors below are written against `@effect/sql-pg`'s own wire protocol, and `pg` is no longer a peer. `drizzle-kit` (`>=1.0.0-rc.5`, for `./Tooling`) and `@testcontainers/postgresql` (`>=12`, for `./Testing`'s container fallback) are **optional** peers. `@thomasfosterau/effect-drizzle-ext` is a regular dependency, not a peer — it supplies the driver-agnostic `makeDatabaseServices` factory this package specialises. Node.js 22.18 or newer is required (the floor of the `@thomasfosterau/effect-ext` dependency).
+`effect` (`^4.0.0`), `drizzle-orm` (`>=1.0.0-rc.5`) and `@effect/sql-pg` (`^4.0.0`) are peer dependencies. The client constructors below are written against `@effect/sql-pg`'s own wire protocol, and `pg` is no longer a peer. `drizzle-kit` (`>=1.0.0-rc.5`, for `./Tooling`) and `@testcontainers/postgresql` (`>=12`, for `./Testing`'s container fallback) are **optional** peers. Both 1.0.0-rc.5 and rc.6 are supported; keep `drizzle-kit` on the same release as `drizzle-orm`, since `./Tooling` reads the migration chain (snapshot version `"9"` under rc.5, `"10"` under rc.6) with the installed `drizzle-kit`. `@thomasfosterau/effect-drizzle-ext` is a regular dependency, not a peer — it supplies the driver-agnostic `makeDatabaseServices` factory this package specialises. Node.js 22.18 or newer is required (the floor of the `@thomasfosterau/effect-ext` dependency).
 
 ## Example
 
