@@ -32,7 +32,7 @@ export const notes = pgTable(
 drizzle-kit emits:
 
 ```sql
-"refs" jsonb GENERATED ALWAYS AS (jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference").attrs'::jsonpath)) STORED NOT NULL
+"refs" jsonb GENERATED ALWAYS AS (coalesce(jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference").attrs'::jsonpath), '[]'::jsonb)) STORED NOT NULL
 CREATE INDEX "notes_refs_idx" ON "notes" USING gin ("refs" jsonb_path_ops);
 ```
 
@@ -41,11 +41,11 @@ CREATE INDEX "notes_refs_idx" ON "notes" USING gin ("refs" jsonb_path_ops);
 | `column(name, source)` | The generated `jsonb` column, typed as an array of the element's encoded type. `source` is a thunk so it can name a sibling column. |
 | `index(name, column)` | A GIN index with `jsonb_path_ops`, which supports `@>` and nothing else. |
 | `contains(column, value)` | An Effect of `column @> $1::jsonb`, the value encoded through the element Schema as a one-element array. |
-| `expression(source)` | `jsonb_path_query_array(source, path)`, for reading the same array where there is no generated column. |
+| `expression(source)` | The column's expression, for reading the same array where there is no generated column. |
 
 ## Notes
 
 - **Use `strict` paths.** In `lax` mode `$.**` can visit an array element twice (once as the element, once unwrapped), so the array can hold duplicates.
 - **A partial value matches.** `@>` is containment: `contains(refs, { kind: "note", id })` matches elements with more fields too. Pick an element Schema that describes what you query, or several `contains` calls joined with `or`.
 - **The path is part of the DDL.** Changing it changes the generated expression, which drizzle-kit migrates by dropping and re-adding the column (and Postgres recomputes it for every row).
-- **The source should be `NOT NULL`.** A `NULL` document gives a `NULL` array, which the column's `NOT NULL` rejects.
+- **A `NULL` source gives `[]`.** The expression coalesces, so the column stays `NOT NULL` over an optional document column.

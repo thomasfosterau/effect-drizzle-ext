@@ -47,7 +47,7 @@ const seed = Effect.fn("jsonPath.seed")(function* () {
   yield* tx.execute(sql`
     CREATE TEMPORARY TABLE json_path_spec (
       id text PRIMARY KEY,
-      body jsonb NOT NULL,
+      body jsonb,
       refs jsonb GENERATED ALWAYS AS (${references.expression(sql.identifier("body"))}) STORED NOT NULL
     )`);
   yield* tx.execute(
@@ -61,6 +61,7 @@ const seed = Effect.fn("jsonPath.seed")(function* () {
     { id: "b", body: doc(reference("entity", "e1"), reference("note", "n2")) },
     { id: "c", body: doc({ type: "text", text: "plain" }) },
   ]);
+  yield* tx.execute(sql`INSERT INTO json_path_spec (id, body) VALUES ('d', NULL)`);
 });
 
 const run = <A, E>(effect: Effect.Effect<A, E, "Database" | "Database/CurrentTransaction">) =>
@@ -93,6 +94,7 @@ integrationLayer(database)((it) => {
               ],
             },
             { id: "c", refs: [] },
+            { id: "d", refs: [] },
           ]);
           expect(yield* idsReferencing("note", "n1")).toEqual(["a"]);
           expect(yield* idsReferencing("entity", "e1")).toEqual(["b"]);

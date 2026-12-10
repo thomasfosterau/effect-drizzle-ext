@@ -40,7 +40,7 @@ describe("makeJsonPathArray", () => {
     );
     const ddl = statements.join("\n");
     expect(ddl).toContain(
-      `"refs" jsonb GENERATED ALWAYS AS (jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference" && @.label != "it''s").attrs'::jsonpath)) STORED NOT NULL`,
+      `"refs" jsonb GENERATED ALWAYS AS (coalesce(jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference" && @.label != "it''s").attrs'::jsonpath), '[]'::jsonb)) STORED NOT NULL`,
     );
     expect(ddl).toContain(
       `CREATE INDEX "notes_refs_idx" ON "notes" USING gin ("refs" jsonb_path_ops);`,
@@ -59,7 +59,7 @@ describe("makeJsonPathArray", () => {
 
   it("reads the same array from any jsonb expression", () => {
     expect(dialect.sqlToQuery(references.expression(notes.body)).sql).toBe(
-      `jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference" && @.label != "it''s").attrs'::jsonpath)`,
+      `coalesce(jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference" && @.label != "it''s").attrs'::jsonpath), '[]'::jsonb)`,
     );
   });
 });

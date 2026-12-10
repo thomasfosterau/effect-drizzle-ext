@@ -35,12 +35,13 @@ export interface JsonPathArray<Element extends Schema.Top> {
   readonly path: string;
   readonly element: Element;
   /**
-   * The SQL expression the column stores: `jsonb_path_query_array(source, path)`.
+   * The SQL expression the column stores:
+   * `coalesce(jsonb_path_query_array(source, path), '[]'::jsonb)`.
    * Use it to read the same array from a row that has no generated column.
    */
   readonly expression: (source: SQLWrapper) => SQL<ReadonlyArray<Element["Encoded"]>>;
   /**
-   * A `jsonb` column `GENERATED ALWAYS AS (jsonb_path_query_array(source, path)) STORED`.
+   * A `jsonb` column generated from that expression and stored.
    * `source` is a thunk, so the column can name a sibling column of the
    * table being defined; annotate its return type (`(): AnyPgColumn => table.body`)
    * or TypeScript reports the table as referencing itself.
@@ -67,7 +68,7 @@ export interface JsonPathArray<Element extends Schema.Top> {
 const pathLiteral = (path: string): SQL => sql.raw(`'${path.replaceAll("'", "''")}'::jsonpath`);
 
 const expressionOf = (source: SQLWrapper, path: string): SQL =>
-  sql`jsonb_path_query_array(${source}, ${pathLiteral(path)})`;
+  sql`coalesce(jsonb_path_query_array(${source}, ${pathLiteral(path)}), '[]'::jsonb)`;
 
 const generated = <Encoded>(name: string, source: () => AnyPgColumn, path: string) =>
   jsonb(name)
@@ -84,9 +85,8 @@ export type JsonPathArrayColumn<Encoded> = ReturnType<typeof generated<Encoded>>
  * from one path and one element Schema. It knows nothing about what the
  * document is; the path says which values count.
  *
- * The column is `NOT NULL`: `jsonb_path_query_array` answers `[]` when the
- * path matches nothing. A `NULL` source gives a `NULL` array, so derive it
- * from a `NOT NULL` column.
+ * The column is `NOT NULL`: it is `[]` when the path matches nothing or the
+ * source is `NULL`, so an optional document column works too.
  *
  * @example
  * ```ts
