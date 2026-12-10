@@ -35,6 +35,7 @@
     "./Chain": "./src/Chain.ts",
     "./Documents": "./src/Documents.ts",
     "./ExternalIds": "./src/ExternalIds.ts",
+    "./JsonPath": "./src/JsonPath.ts",
     "./Migrations": "./src/Migrations.ts",
     "./Outbox": "./src/Outbox.ts",
     "./PgDatabase": "./src/PgDatabase.ts",
@@ -60,6 +61,10 @@
       "./ExternalIds": {
         "types": "./dist/ExternalIds.d.ts",
         "default": "./dist/ExternalIds.js"
+      },
+      "./JsonPath": {
+        "types": "./dist/JsonPath.d.ts",
+        "default": "./dist/JsonPath.js"
       },
       "./Migrations": {
         "types": "./dist/Migrations.d.ts",

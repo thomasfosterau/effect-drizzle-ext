@@ -21,8 +21,10 @@ import { Resource } from "@thomasfosterau/effect-jsonapi";
 import { defineRelations, sql, type InferSelectModel, type SQL } from "drizzle-orm";
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
 import {
+  type AnyPgColumn,
   boolean,
   integer,
+  jsonb,
   pgSchema,
   pgTable,
   type PgTable,
@@ -122,6 +124,7 @@ import * as Pg from "@thomasfosterau/effect-drizzle-ext-pg";
 import * as PgChain from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import * as PgMigrations from "@thomasfosterau/effect-drizzle-ext-pg/Migrations";
 import * as PgDocuments from "@thomasfosterau/effect-drizzle-ext-pg/Documents";
+import * as PgJsonPath from "@thomasfosterau/effect-drizzle-ext-pg/JsonPath";
 import * as PgVersionedRow from "@thomasfosterau/effect-drizzle-ext-pg/VersionedRow";
 import * as PgExternalIds from "@thomasfosterau/effect-drizzle-ext-pg/ExternalIds";
 import * as PgOutbox from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
@@ -560,6 +563,24 @@ export const documents = PgDocuments.makeDocumentStore({
 export const documentPut = documents.put({ title: "Dune" });
 export const documentGet = documents.get("x");
 type DocumentRow = typeof documentTable.$inferSelect;
+const referenceArray = PgJsonPath.makeJsonPathArray({
+  path: 'strict $.** ? (@.type == "reference").attrs',
+  element: Schema.Struct({ kind: Schema.String, id: Schema.String }),
+});
+export const referencingTable = pgTable(
+  "referencing",
+  {
+    id: uuid("id").primaryKey(),
+    body: jsonb("body").notNull(),
+    refs: referenceArray.column("refs", (): AnyPgColumn => referencingTable.body),
+  },
+  (columns) => [referenceArray.index("referencing_refs_idx", columns.refs)],
+);
+export const referencesNote = referenceArray.contains(referencingTable.refs, {
+  kind: "note",
+  id: "x",
+});
+type ReferencingRow = typeof referencingTable.$inferSelect;
 const externalIdNode = pgTable("node", { id: uuid("id").primaryKey() });
 export const externalIdTable = PgExternalIds.makeExternalIdTable({ identity: externalIdNode });
 export const externalIds = PgExternalIds.makeExternalIdStore({
@@ -769,6 +790,10 @@ export type Checks = [
   /** _searchConfig */ Assert<Equals<SearchDocRow["config"], string>>,
   /** _searchIds */ Assert<Equals<SearchDocRow["ids"], ReadonlyArray<string>>>,
   /** _documentHash */ Assert<Equals<DocumentRow["hash"], Uint8Array>>,
+  /** _jsonPathRefs */ Assert<
+    Equals<ReferencingRow["refs"], ReadonlyArray<{ readonly kind: string; readonly id: string }>>
+  >,
+  /** _jsonPathContains */ Assert<Equals<Effect.Success<typeof referencesNote>, SQL<boolean>>>,
   /** _documentPut */ Assert<Equals<Effect.Success<typeof documentPut>, PgDocuments.PutResult>>,
   /** _documentGet */ Assert<
     Equals<Effect.Success<typeof documentGet>, Option.Option<{ readonly title: string }>>
