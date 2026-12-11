@@ -50,4 +50,6 @@ Dependabot groups the sets that must move together (toolchain, effect, drizzle),
 
 ## Changesets
 
-Every change to a published package's behaviour or its `.d.ts` (doc comments included, as a `patch`) needs a changeset: `vp exec changeset`. Docs-, CI- and tooling-only changes need none. The two packages are `linked`. Never version or publish by hand: the Release workflow publishes with `vp run release` (`vp pm publish -r`, then `changeset git-tag`; there is no publish script), and `vp run release:dry-run` shows what it would publish. See [PUBLISHING.md](PUBLISHING.md).
+Every change to a published package's behaviour or its `.d.ts` (doc comments included, as a `patch`) needs a changeset: `vp exec changeset`. Docs-, CI- and tooling-only changes need none. Never version or publish by hand: the Release workflow publishes with `vp run release` (`vp pm publish -r`, then `changeset git-tag`; there is no publish script), and `vp run release:dry-run` shows what it would publish. See [PUBLISHING.md](PUBLISHING.md).
+
+All packages version together: `.changeset/config.json` puts every `@thomasfosterau/*` package in one `fixed` group, so each release gives them all the same version. A package marked `private` is left out until it is made public, then joins at the group's version.
