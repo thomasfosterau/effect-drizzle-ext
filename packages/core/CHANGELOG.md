@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-drizzle-ext
 
+## 0.11.0
+
+### Patch Changes
+
+- [#309](https://github.com/thomasfosterau/effect-drizzle-ext/pull/309) [`0333db1`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/0333db19f0d75bcd4c6396dc9d74410ecbafb5ab) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Support drizzle-orm and drizzle-kit 1.0.0-rc.5 as well as rc.6: the peer ranges are `>=1.0.0-rc.5`, and the migration-drift gate reads a version `"9"` (rc.5) chain as well as a `"10"` (rc.6) one, through the installed drizzle-kit. Keep drizzle-kit on the same release as drizzle-orm.
+
 ## 0.10.0
 
 ### Minor Changes
