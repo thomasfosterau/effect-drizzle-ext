@@ -3,13 +3,16 @@
  * type in the root's aggregate, under its supertypes, carrying the fields the
  * type declares (each `dbColumn`-annotated), so `makeTreeTables` derives the
  * tables and `makeVersionChain` the chains an `InstanceRepository` stores on.
+ * A type with translatable fields also gets a keyed `locale` level.
  *
  * @module OntologyTree
  */
-import { dbColumn, defineTree } from "@thomasfosterau/effect-drizzle-ext/Annotation";
+import { dbColumn, defineTree, readDbColumn } from "@thomasfosterau/effect-drizzle-ext/Annotation";
 import type { Tree } from "@thomasfosterau/effect-drizzle-ext/Annotation";
+import * as Locale from "@thomasfosterau/effect-domain/Locale";
 import type * as Type from "@thomasfosterau/effect-domain/Type";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 
@@ -26,10 +29,34 @@ export const statementsColumn = dbColumn(Schema.NullOr(Schema.String), {
   notNull: false,
 });
 
+/** The key of a localised leaf's keyed level: one row per instance, locale and version. */
+export const LOCALE_KEY = "locale";
+
+/** The keyed field holding translatable field `field` in one locale. */
+export const translationField = (field: string): string => `${field}InLocale`;
+
+/**
+ * The keyed level's own columns, beside one translation column per
+ * translatable field: whether the locale is the instance's base (whose text
+ * is in the declared fields' columns, so its translation columns are `null`),
+ * the locale's revision, and its lineage as JSON (`null` for none). The
+ * builder registry needs `integer`, `boolean` and `text` kinds for them.
+ */
+export const localeColumns = {
+  localeBase: dbColumn(Schema.Boolean, { column: "locale_base", pg: "boolean", notNull: true }),
+  localeRevision: dbColumn(Schema.Int, { column: "locale_revision", pg: "integer", notNull: true }),
+  localeLineage: dbColumn(Schema.NullOr(Schema.String), {
+    column: "locale_lineage",
+    pg: "text",
+    notNull: false,
+  }),
+} as const;
+
 /** One level of an ontology's tree: a leaf, since every type is instantiable. */
 export interface OntologyLevel {
   readonly parent?: string | ReadonlyArray<string>;
   readonly leaf: Schema.Struct.Fields;
+  readonly keyed?: { readonly name: string; readonly columns: Schema.Struct.Fields };
 }
 
 /** The declaration {@link make} builds: a level per type, keyed by the type's name. */
@@ -48,11 +75,41 @@ const ownFields = (type: Type.Any): Schema.Struct.Fields => {
 };
 
 /**
+ * The translation columns of `type`'s translatable fields: each field's own
+ * column kind under `<column>_in_locale`, nullable, since a facet may leave a
+ * field to the base locale.
+ */
+const translationColumns = (type: Type.Any): Schema.Struct.Fields =>
+  R.fromEntries(
+    Arr.flatMap(Locale.translatable(type), (field) =>
+      Arr.fromOption(
+        Option.map(
+          Option.flatMap(R.get(type.fields, field), (schema) =>
+            Option.map(readDbColumn(schema), (meta) => [schema, meta] as const),
+          ),
+          ([schema, meta]) =>
+            [
+              translationField(field),
+              dbColumn(Schema.NullOr(schema), {
+                column: `${meta.column}_in_locale`,
+                pg: meta.pg,
+                notNull: false,
+              }),
+            ] as const,
+        ),
+      ),
+    ),
+  );
+
+/**
  * The tree declaration for `aggregate`, in the order of its members (the
  * root first): each type's level is named after the type, its parents are its
  * supertypes in the aggregate, and its leaf is the fields it declares beyond
  * theirs. The root's level adds {@link statementsColumn}. A narrowed field
- * keeps the column of the supertype that declared it.
+ * keeps the column of the supertype that declared it. A type with
+ * translatable fields (its own or inherited) has a keyed {@link LOCALE_KEY}
+ * level: a row per locale its instance carries, holding
+ * {@link translationField}s and {@link localeColumns}.
  */
 export const spec = (aggregate: Rooted): OntologySpec =>
   R.fromEntries(
@@ -71,6 +128,12 @@ export const spec = (aggregate: Rooted): OntologySpec =>
             type.name === aggregate.root.name
               ? { ...ownFields(type), [STATEMENTS_FIELD]: statementsColumn }
               : ownFields(type),
+          ...(Arr.isReadonlyArrayNonEmpty(Locale.translatable(type)) && {
+            keyed: {
+              name: LOCALE_KEY,
+              columns: { ...translationColumns(type), ...localeColumns },
+            },
+          }),
         },
       ] as const;
     }),

@@ -17,5 +17,8 @@ export * as OntologyTree from "./OntologyTree.ts";
 /** The kernel's `Outbox` over effect-drizzle-ext-pg's outbox table. */
 export * as Outbox from "./Outbox.ts";
 
+/** The kernel's reads compiled to SQL over an ontology tree's views. */
+export * as Reads from "./Reads.ts";
+
 /** The kernel's `Transaction` over `transact`. */
 export * as Transaction from "./Transaction.ts";

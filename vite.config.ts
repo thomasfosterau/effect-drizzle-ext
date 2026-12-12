@@ -122,6 +122,8 @@ export default defineConfig({
           "packages/pg/src/internal/locate.ts",
           "packages/domain/src/InstanceRepository.ts",
           "packages/domain/src/OntologyTree.ts",
+          "packages/domain/src/Reads.ts",
+          "packages/domain/src/internal/fields.ts",
         ],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
@@ -143,9 +145,16 @@ export default defineConfig({
       // types computed from them collapse (a refinement target types as
       // `never`): `OntologyTree` and `InstanceRepository` each erase them once,
       // at a `// SAFETY:` cast, to the operations every leaf has. A leaf's row
-      // is keyed by the aggregate's field names, its values the columns'.
+      // is keyed by the aggregate's field names, its values the columns'; so
+      // is a read's row in `Reads`, and `internal/fields` codes both through
+      // a struct of runtime fields, whose static type erases to that row.
       {
-        files: ["packages/domain/src/InstanceRepository.ts", "packages/domain/src/OntologyTree.ts"],
+        files: [
+          "packages/domain/src/InstanceRepository.ts",
+          "packages/domain/src/OntologyTree.ts",
+          "packages/domain/src/Reads.ts",
+          "packages/domain/src/internal/fields.ts",
+        ],
         rules: {
           "effect/no-chained-type-assertions": "off",
           "effect/avoid-any": "off",
@@ -183,6 +192,7 @@ export default defineConfig({
           "packages/pg/src/Testing.ts",
           "packages/pg/src/Chain.ts",
           "packages/domain/src/InstanceRepository.ts",
+          "packages/domain/src/Reads.ts",
           "packages/core/tests/versioned-chain.test.ts",
           "packages/core/tests/update.test.ts",
           "packages/pg/tests/query-functions.test.ts",
@@ -219,6 +229,36 @@ export default defineConfig({
         files: ["**/tests/integration/**"],
         rules: {
           "typescript/no-unnecessary-type-conversion": "off",
+        },
+      },
+      // The read conformance spec stands between effect-domain's runner, which
+      // hands each read erased (`Read.Any`) with untyped parameters and rows,
+      // and the chain's minted uuids: it maps fixture ids inside those values
+      // and recovers each read's service key, and each case provides its own
+      // read implementations as the entry point it is.
+      {
+        files: ["packages/domain/tests/integration/reads.test.ts"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+          "effect/casting-awareness": "off",
+          "effect/avoid-any": "off",
+          "effect/no-chained-type-assertions": "off",
+          "effect/no-known-value-widening": "off",
+          "effect/no-unknown-parameters": "off",
+          "effect/no-unknown-returns": "off",
+          "effecttsgo/strict-effect-provide": "off",
+        },
+      },
+      // The `Reads` unit tests fake Drizzle's select chain, whose `where`
+      // takes `SQL | undefined`, answer it with canned untyped rows, and
+      // provide each case's read implementation as its entry point.
+      {
+        files: ["packages/domain/tests/reads.test.ts"],
+        rules: {
+          "effect/prefer-option-over-null": "off",
+          "effect/no-known-value-widening": "off",
+          "effect/no-unsafe-dictionary-type": "off",
+          "effecttsgo/strict-effect-provide": "off",
         },
       },
       // The dist-consumer fixture spreads a Drizzle table into a plain object
