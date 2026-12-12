@@ -20,6 +20,7 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { ChainConflict } from "./internal/failures.ts";
+import { decodeFields, encodeFields, localeLevel, localisationOf } from "./internal/fields.ts";
 import { onChain } from "./internal/onChain.ts";
 import type { ChainTables, VersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import type { OntologySpec } from "./OntologyTree.ts";
@@ -28,27 +29,35 @@ import { STATEMENTS_FIELD } from "./OntologyTree.ts";
 /** A row of a leaf's chain state: every column on its path, by field key. */
 type Row = Readonly<Record<string, unknown>>;
 
+/** A leaf's keyed level: each key's columns, by key. */
+type Keyed = Readonly<Record<string, Row>>;
+
 /**
  * The operations this module uses on one leaf of `makeVersionChain(...)`:
  * every `LeafChain` has them. `E` is the driver's failure, `I` the
  * `CurrentTransaction` key.
  */
 export interface LeafStore<E, I> {
-  load(
-    id: string,
-  ): Effect.Effect<
-    Option.Option<{ readonly state: Row; readonly version: bigint; readonly action: string }>,
+  load(id: string): Effect.Effect<
+    Option.Option<{
+      readonly state: Row;
+      readonly version: bigint;
+      readonly action: string;
+      readonly keyed: Keyed;
+    }>,
     E,
     I
   >;
   create(input: {
     readonly id: string;
     readonly state: Row;
+    readonly keyed?: Keyed;
     readonly actor: string | undefined;
   }): Effect.Effect<{ readonly version: bigint }, E | ChainConflict, I>;
   update(input: {
     readonly id: string;
     readonly patch: Row;
+    readonly keyed?: Readonly<Record<string, Row | null>>;
     readonly actor: string | undefined;
     readonly expectedVersion: bigint;
   }): Effect.Effect<{ readonly version: bigint }, E | ChainConflict, I>;
@@ -56,6 +65,7 @@ export interface LeafStore<E, I> {
     readonly id: string;
     readonly from: string;
     readonly patch: Row;
+    readonly keyed?: Keyed;
     readonly actor: string | undefined;
     readonly expectedVersion: bigint;
   }): Effect.Effect<{ readonly version: bigint }, E | ChainConflict, I>;
@@ -102,17 +112,14 @@ const mostSpecific = <H extends { readonly member: Type.Any }>(found: ReadonlyAr
     Arr.every(found, (other) => Arr.contains(member.ancestors, other.member.name)),
   );
 
-/** `fields` without `null`s, the way an optional column reads back as absent. */
-const present = (row: Row): Row =>
-  R.filter(row, (value, key) => key !== STATEMENTS_FIELD && !P.isNull(value));
-
 /**
  * `aggregate`'s repository over the leaves of its tree, keyed by the root's
  * id encoded as a string (a UUID for a derived tree).
  *
  * - `load` finds the leaf the node is of (the most specific leaf with a head
  *   for it: one read per member type), decodes its fields with the type's
- *   schema and reads its open statements. A tombstoned or unknown id is absent.
+ *   schema, reads its open statements and, for a type with translatable
+ *   fields, its locales. A tombstoned or unknown id is absent.
  * - `save` without an expected version creates the node on its type's leaf,
  *   at version `0`. With one, it updates the node on its leaf, or, when the
  *   instance's type is below the node's leaf, refines the node to it in one
@@ -120,9 +127,11 @@ const present = (row: Row): Row =>
  *   concurrent writer fails `VersionConflict` (`AGG-001`), and a named
  *   constraint violation (a relationship's foreign key, say) `ConstraintViolated`
  *   (`AGG-003`).
- * - Every column of the type is written (`null` for an absent optional
- *   field), so nothing carries forward unseen. Open statements are stored as
- *   one document whose hash the root's level keeps; none is `null`.
+ * - Every column of the type is written in its schema's encoded form (`null`
+ *   for an absent optional field), so nothing carries forward unseen. Open
+ *   statements are stored as one document whose hash the root's level keeps;
+ *   none is `null`. Locales are the leaf's keyed `locale` level (see
+ *   `OntologyTree`), written whole on every save.
  *
  * Every operation requires `InTransaction` and runs on the open
  * `CurrentTransaction`; called outside one, it dies.
@@ -192,14 +201,14 @@ export const layer = <
           return Option.none<Repository.Loaded<Type.Instance<Members>>>();
         }
         const { member, snapshot } = found.value;
-        const fields = yield* Schema.decodeEffect(Schema.toType(member.schema))(
-          present(snapshot.state),
-        ).pipe(Effect.orDie);
+        const fields = yield* decodeFields(member.fields, snapshot.state);
         const open = yield* statementsOf(snapshot.state);
+        const localisation = yield* localisationOf(member, snapshot.keyed);
         const instance = yield* Schema.decodeEffect(Schema.toType(member.instance))({
           type: member.name,
           fields,
           statements: open,
+          ...(Option.isSome(localisation) && { localisation: localisation.value }),
         }).pipe(Effect.orDie);
         return Option.some({
           // SAFETY: decoded by the schema of a member's instance.
@@ -210,17 +219,14 @@ export const layer = <
     );
   });
 
-  /** Every column of `type`'s path: the instance's value, `null` when absent, and the statements' hash. */
+  /** Every column of `type`'s path: the instance's value encoded, `null` when absent, and the statements' hash. */
   const rowOf = (type: Members, instance: Type.Instance<Members>) =>
-    Effect.map(
+    Effect.zipWith(
+      encodeFields(type.fields, instance.fields),
       Arr.isReadonlyArrayNonEmpty(instance.statements)
         ? Effect.map(statements.put(instance.statements), ({ hash }) => hash)
         : Effect.succeed(null),
-      (hash) => ({
-        ...R.map(type.fields, () => null),
-        ...instance.fields,
-        [STATEMENTS_FIELD]: hash,
-      }),
+      (fields, hash) => ({ ...fields, [STATEMENTS_FIELD]: hash }),
     );
 
   /** The leaf above `type` the node is of now, when `type`'s own leaf has no head for it. */
@@ -244,13 +250,25 @@ export const layer = <
     const write = Effect.fnUntraced(function* () {
       const leaf = yield* leafOf(type.name);
       const row = yield* rowOf(type, state);
+      const keyed = yield* localeLevel(type, state);
       if (Option.isNone(expected)) {
-        return yield* leaf.create({ id: key, state: row, actor });
+        return yield* leaf.create({ id: key, state: row, keyed, actor });
       }
       const expectedVersion = expected.value;
       const own = yield* leaf.load(key);
       if (Option.isSome(own)) {
-        return yield* leaf.update({ id: key, patch: row, actor, expectedVersion });
+        // A locale the instance no longer carries is dropped; the rest are written whole.
+        const dropped = R.map(
+          R.filter(own.value.keyed, (_, tag) => !R.has(keyed, tag)),
+          () => null,
+        );
+        return yield* leaf.update({
+          id: key,
+          patch: row,
+          keyed: { ...dropped, ...keyed },
+          actor,
+          expectedVersion,
+        });
       }
       const from = yield* refinedFrom(key, type);
       if (Option.isNone(from)) {
@@ -260,6 +278,7 @@ export const layer = <
         id: key,
         from: from.value.member.name,
         patch: row,
+        keyed,
         actor,
         expectedVersion,
       });

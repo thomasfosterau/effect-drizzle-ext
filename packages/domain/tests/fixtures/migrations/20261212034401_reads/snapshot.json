@@ -1,0 +1,2790 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "527b97cf-6d1f-4a45-b7a0-ae44f0f94a5e",
+  "prevIds": [
+    "f567fffe-8352-4bb4-b78e-fabbfbfd00e1"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "reads"
+      ],
+      "writes": [
+        "s|sch|reads",
+        "n|sch|reads",
+        "e|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Article"
+      ],
+      "writes": [
+        "s|tbl|reads.Article",
+        "n|tbl|reads.Article",
+        "e|tbl|reads.Article",
+        "n|rel|reads.Article",
+        "n|type|reads.Article",
+        "n|rel|reads.Article_pkey",
+        "n|rel|reads.Article_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Article_version"
+      ],
+      "writes": [
+        "s|tbl|reads.Article_version",
+        "n|tbl|reads.Article_version",
+        "e|tbl|reads.Article_version",
+        "n|rel|reads.Article_version",
+        "n|type|reads.Article_version",
+        "n|rel|reads.Article_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice"
+      ],
+      "writes": [
+        "s|tbl|reads.Notice",
+        "n|tbl|reads.Notice",
+        "e|tbl|reads.Notice",
+        "n|rel|reads.Notice",
+        "n|type|reads.Notice",
+        "n|rel|reads.Notice_pkey",
+        "n|rel|reads.Notice_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice_locale"
+      ],
+      "writes": [
+        "s|tbl|reads.Notice_locale",
+        "n|tbl|reads.Notice_locale",
+        "e|tbl|reads.Notice_locale",
+        "n|rel|reads.Notice_locale",
+        "n|type|reads.Notice_locale",
+        "n|rel|reads.Notice_locale_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "notice_node"
+      ],
+      "writes": [
+        "s|tbl|reads.notice_node",
+        "n|tbl|reads.notice_node",
+        "e|tbl|reads.notice_node",
+        "n|rel|reads.notice_node",
+        "n|type|reads.notice_node",
+        "n|rel|reads.notice_node_pkey",
+        "n|rel|reads.notice_node_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "notice_node_version"
+      ],
+      "writes": [
+        "s|tbl|reads.notice_node_version",
+        "n|tbl|reads.notice_node_version",
+        "e|tbl|reads.notice_node_version",
+        "n|rel|reads.notice_node_version",
+        "n|type|reads.notice_node_version",
+        "n|rel|reads.notice_node_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice_version"
+      ],
+      "writes": [
+        "s|tbl|reads.Notice_version",
+        "n|tbl|reads.Notice_version",
+        "e|tbl|reads.Notice_version",
+        "n|rel|reads.Notice_version",
+        "n|type|reads.Notice_version",
+        "n|rel|reads.Notice_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Person"
+      ],
+      "writes": [
+        "s|tbl|reads.Person",
+        "n|tbl|reads.Person",
+        "e|tbl|reads.Person",
+        "n|rel|reads.Person",
+        "n|type|reads.Person",
+        "n|rel|reads.Person_pkey",
+        "n|rel|reads.Person_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "person_node"
+      ],
+      "writes": [
+        "s|tbl|reads.person_node",
+        "n|tbl|reads.person_node",
+        "e|tbl|reads.person_node",
+        "n|rel|reads.person_node",
+        "n|type|reads.person_node",
+        "n|rel|reads.person_node_pkey",
+        "n|rel|reads.person_node_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "person_node_version"
+      ],
+      "writes": [
+        "s|tbl|reads.person_node_version",
+        "n|tbl|reads.person_node_version",
+        "e|tbl|reads.person_node_version",
+        "n|rel|reads.person_node_version",
+        "n|type|reads.person_node_version",
+        "n|rel|reads.person_node_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Person_version"
+      ],
+      "writes": [
+        "s|tbl|reads.Person_version",
+        "n|tbl|reads.Person_version",
+        "e|tbl|reads.Person_version",
+        "n|rel|reads.Person_version",
+        "n|type|reads.Person_version",
+        "n|rel|reads.Person_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Work"
+      ],
+      "writes": [
+        "s|tbl|reads.Work",
+        "n|tbl|reads.Work",
+        "e|tbl|reads.Work",
+        "n|rel|reads.Work",
+        "n|type|reads.Work",
+        "n|rel|reads.Work_pkey",
+        "n|rel|reads.Work_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "work_node"
+      ],
+      "writes": [
+        "s|tbl|reads.work_node",
+        "n|tbl|reads.work_node",
+        "e|tbl|reads.work_node",
+        "n|rel|reads.work_node",
+        "n|type|reads.work_node",
+        "n|rel|reads.work_node_pkey",
+        "n|rel|reads.work_node_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "work_node_version"
+      ],
+      "writes": [
+        "s|tbl|reads.work_node_version",
+        "n|tbl|reads.work_node_version",
+        "e|tbl|reads.work_node_version",
+        "n|rel|reads.work_node_version",
+        "n|type|reads.work_node_version",
+        "n|rel|reads.work_node_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Work_version"
+      ],
+      "writes": [
+        "s|tbl|reads.Work_version",
+        "n|tbl|reads.Work_version",
+        "e|tbl|reads.Work_version",
+        "n|rel|reads.Work_version",
+        "n|type|reads.Work_version",
+        "n|rel|reads.Work_version_pkey"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Article"
+      ],
+      "writes": [
+        "s|fk|reads.Article.Article_id_Work_id_fkey",
+        "n|fk|reads.Article.Article_id_Work_id_fkey",
+        "e|fk|reads.Article.Article_id_Work_id_fkey",
+        "n|con|reads.Article.Article_id_Work_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Article",
+        "n|sch|reads",
+        "n|tbl|reads.Work",
+        "n|sch|reads",
+        "n|col|reads.Article.id",
+        "n|col|reads.Work.id",
+        "e|uniqueness|reads.Work.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Article"
+      ],
+      "writes": [
+        "s|fk|reads.Article.Article_id_type_fk",
+        "n|fk|reads.Article.Article_id_type_fk",
+        "e|fk|reads.Article.Article_id_type_fk",
+        "n|con|reads.Article.Article_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Article",
+        "n|sch|reads",
+        "n|tbl|reads.Work",
+        "n|sch|reads",
+        "n|col|reads.Article.id",
+        "n|col|reads.Article.type",
+        "n|col|reads.Work.id",
+        "n|col|reads.Work.type",
+        "e|uniqueness|reads.Work.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Article_version"
+      ],
+      "writes": [
+        "s|fk|reads.Article_version.Article_version_id_Article_id_fkey",
+        "n|fk|reads.Article_version.Article_version_id_Article_id_fkey",
+        "e|fk|reads.Article_version.Article_version_id_Article_id_fkey",
+        "n|con|reads.Article_version.Article_version_id_Article_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Article_version",
+        "n|sch|reads",
+        "n|tbl|reads.Article",
+        "n|sch|reads",
+        "n|col|reads.Article_version.id",
+        "n|col|reads.Article.id",
+        "e|uniqueness|reads.Article.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Article_version"
+      ],
+      "writes": [
+        "s|fk|reads.Article_version.Article_version_Work_version_fk",
+        "n|fk|reads.Article_version.Article_version_Work_version_fk",
+        "e|fk|reads.Article_version.Article_version_Work_version_fk",
+        "n|con|reads.Article_version.Article_version_Work_version_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Article_version",
+        "n|sch|reads",
+        "n|tbl|reads.Work_version",
+        "n|sch|reads",
+        "n|col|reads.Article_version.id",
+        "n|col|reads.Article_version.version",
+        "n|col|reads.Work_version.id",
+        "n|col|reads.Work_version.version",
+        "e|uniqueness|reads.Work_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice"
+      ],
+      "writes": [
+        "s|fk|reads.Notice.Notice_id_notice_node_id_fkey",
+        "n|fk|reads.Notice.Notice_id_notice_node_id_fkey",
+        "e|fk|reads.Notice.Notice_id_notice_node_id_fkey",
+        "n|con|reads.Notice.Notice_id_notice_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Notice",
+        "n|sch|reads",
+        "n|tbl|reads.notice_node",
+        "n|sch|reads",
+        "n|col|reads.Notice.id",
+        "n|col|reads.notice_node.id",
+        "e|uniqueness|reads.notice_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice"
+      ],
+      "writes": [
+        "s|fk|reads.Notice.Notice_id_type_fk",
+        "n|fk|reads.Notice.Notice_id_type_fk",
+        "e|fk|reads.Notice.Notice_id_type_fk",
+        "n|con|reads.Notice.Notice_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Notice",
+        "n|sch|reads",
+        "n|tbl|reads.notice_node",
+        "n|sch|reads",
+        "n|col|reads.Notice.id",
+        "n|col|reads.Notice.type",
+        "n|col|reads.notice_node.id",
+        "n|col|reads.notice_node.type",
+        "e|uniqueness|reads.notice_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice_locale"
+      ],
+      "writes": [
+        "s|fk|reads.Notice_locale.Notice_locale_Notice_version_fk",
+        "n|fk|reads.Notice_locale.Notice_locale_Notice_version_fk",
+        "e|fk|reads.Notice_locale.Notice_locale_Notice_version_fk",
+        "n|con|reads.Notice_locale.Notice_locale_Notice_version_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Notice_locale",
+        "n|sch|reads",
+        "n|tbl|reads.Notice_version",
+        "n|sch|reads",
+        "n|col|reads.Notice_locale.id",
+        "n|col|reads.Notice_locale.version",
+        "n|col|reads.Notice_version.id",
+        "n|col|reads.Notice_version.version",
+        "e|uniqueness|reads.Notice_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "notice_node_version"
+      ],
+      "writes": [
+        "s|fk|reads.notice_node_version.notice_node_version_id_notice_node_id_fkey",
+        "n|fk|reads.notice_node_version.notice_node_version_id_notice_node_id_fkey",
+        "e|fk|reads.notice_node_version.notice_node_version_id_notice_node_id_fkey",
+        "n|con|reads.notice_node_version.notice_node_version_id_notice_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.notice_node_version",
+        "n|sch|reads",
+        "n|tbl|reads.notice_node",
+        "n|sch|reads",
+        "n|col|reads.notice_node_version.id",
+        "n|col|reads.notice_node.id",
+        "e|uniqueness|reads.notice_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice_version"
+      ],
+      "writes": [
+        "s|fk|reads.Notice_version.Notice_version_id_Notice_id_fkey",
+        "n|fk|reads.Notice_version.Notice_version_id_Notice_id_fkey",
+        "e|fk|reads.Notice_version.Notice_version_id_Notice_id_fkey",
+        "n|con|reads.Notice_version.Notice_version_id_Notice_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Notice_version",
+        "n|sch|reads",
+        "n|tbl|reads.Notice",
+        "n|sch|reads",
+        "n|col|reads.Notice_version.id",
+        "n|col|reads.Notice.id",
+        "e|uniqueness|reads.Notice.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Notice_version"
+      ],
+      "writes": [
+        "s|fk|reads.Notice_version.Notice_version_notice_node_version_fk",
+        "n|fk|reads.Notice_version.Notice_version_notice_node_version_fk",
+        "e|fk|reads.Notice_version.Notice_version_notice_node_version_fk",
+        "n|con|reads.Notice_version.Notice_version_notice_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Notice_version",
+        "n|sch|reads",
+        "n|tbl|reads.notice_node_version",
+        "n|sch|reads",
+        "n|col|reads.Notice_version.id",
+        "n|col|reads.Notice_version.version",
+        "n|col|reads.notice_node_version.id",
+        "n|col|reads.notice_node_version.version",
+        "e|uniqueness|reads.notice_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Person"
+      ],
+      "writes": [
+        "s|fk|reads.Person.Person_id_person_node_id_fkey",
+        "n|fk|reads.Person.Person_id_person_node_id_fkey",
+        "e|fk|reads.Person.Person_id_person_node_id_fkey",
+        "n|con|reads.Person.Person_id_person_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Person",
+        "n|sch|reads",
+        "n|tbl|reads.person_node",
+        "n|sch|reads",
+        "n|col|reads.Person.id",
+        "n|col|reads.person_node.id",
+        "e|uniqueness|reads.person_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Person"
+      ],
+      "writes": [
+        "s|fk|reads.Person.Person_id_type_fk",
+        "n|fk|reads.Person.Person_id_type_fk",
+        "e|fk|reads.Person.Person_id_type_fk",
+        "n|con|reads.Person.Person_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Person",
+        "n|sch|reads",
+        "n|tbl|reads.person_node",
+        "n|sch|reads",
+        "n|col|reads.Person.id",
+        "n|col|reads.Person.type",
+        "n|col|reads.person_node.id",
+        "n|col|reads.person_node.type",
+        "e|uniqueness|reads.person_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "person_node_version"
+      ],
+      "writes": [
+        "s|fk|reads.person_node_version.person_node_version_id_person_node_id_fkey",
+        "n|fk|reads.person_node_version.person_node_version_id_person_node_id_fkey",
+        "e|fk|reads.person_node_version.person_node_version_id_person_node_id_fkey",
+        "n|con|reads.person_node_version.person_node_version_id_person_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.person_node_version",
+        "n|sch|reads",
+        "n|tbl|reads.person_node",
+        "n|sch|reads",
+        "n|col|reads.person_node_version.id",
+        "n|col|reads.person_node.id",
+        "e|uniqueness|reads.person_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Person_version"
+      ],
+      "writes": [
+        "s|fk|reads.Person_version.Person_version_id_Person_id_fkey",
+        "n|fk|reads.Person_version.Person_version_id_Person_id_fkey",
+        "e|fk|reads.Person_version.Person_version_id_Person_id_fkey",
+        "n|con|reads.Person_version.Person_version_id_Person_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Person_version",
+        "n|sch|reads",
+        "n|tbl|reads.Person",
+        "n|sch|reads",
+        "n|col|reads.Person_version.id",
+        "n|col|reads.Person.id",
+        "e|uniqueness|reads.Person.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Person_version"
+      ],
+      "writes": [
+        "s|fk|reads.Person_version.Person_version_person_node_version_fk",
+        "n|fk|reads.Person_version.Person_version_person_node_version_fk",
+        "e|fk|reads.Person_version.Person_version_person_node_version_fk",
+        "n|con|reads.Person_version.Person_version_person_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Person_version",
+        "n|sch|reads",
+        "n|tbl|reads.person_node_version",
+        "n|sch|reads",
+        "n|col|reads.Person_version.id",
+        "n|col|reads.Person_version.version",
+        "n|col|reads.person_node_version.id",
+        "n|col|reads.person_node_version.version",
+        "e|uniqueness|reads.person_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Work"
+      ],
+      "writes": [
+        "s|fk|reads.Work.Work_id_work_node_id_fkey",
+        "n|fk|reads.Work.Work_id_work_node_id_fkey",
+        "e|fk|reads.Work.Work_id_work_node_id_fkey",
+        "n|con|reads.Work.Work_id_work_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Work",
+        "n|sch|reads",
+        "n|tbl|reads.work_node",
+        "n|sch|reads",
+        "n|col|reads.Work.id",
+        "n|col|reads.work_node.id",
+        "e|uniqueness|reads.work_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Work"
+      ],
+      "writes": [
+        "s|fk|reads.Work.Work_id_type_fk",
+        "n|fk|reads.Work.Work_id_type_fk",
+        "e|fk|reads.Work.Work_id_type_fk",
+        "n|con|reads.Work.Work_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Work",
+        "n|sch|reads",
+        "n|tbl|reads.work_node",
+        "n|sch|reads",
+        "n|col|reads.Work.id",
+        "n|col|reads.Work.type",
+        "n|col|reads.work_node.id",
+        "n|col|reads.work_node.type",
+        "e|uniqueness|reads.work_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "work_node_version"
+      ],
+      "writes": [
+        "s|fk|reads.work_node_version.work_node_version_id_work_node_id_fkey",
+        "n|fk|reads.work_node_version.work_node_version_id_work_node_id_fkey",
+        "e|fk|reads.work_node_version.work_node_version_id_work_node_id_fkey",
+        "n|con|reads.work_node_version.work_node_version_id_work_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.work_node_version",
+        "n|sch|reads",
+        "n|tbl|reads.work_node",
+        "n|sch|reads",
+        "n|col|reads.work_node_version.id",
+        "n|col|reads.work_node.id",
+        "e|uniqueness|reads.work_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Work_version"
+      ],
+      "writes": [
+        "s|fk|reads.Work_version.Work_version_id_Work_id_fkey",
+        "n|fk|reads.Work_version.Work_version_id_Work_id_fkey",
+        "e|fk|reads.Work_version.Work_version_id_Work_id_fkey",
+        "n|con|reads.Work_version.Work_version_id_Work_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|reads.Work_version",
+        "n|sch|reads",
+        "n|tbl|reads.Work",
+        "n|sch|reads",
+        "n|col|reads.Work_version.id",
+        "n|col|reads.Work.id",
+        "e|uniqueness|reads.Work.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reads",
+        "Work_version"
+      ],
+      "writes": [
+        "s|fk|reads.Work_version.Work_version_work_node_version_fk",
+        "n|fk|reads.Work_version.Work_version_work_node_version_fk",
+        "e|fk|reads.Work_version.Work_version_work_node_version_fk",
+        "n|con|reads.Work_version.Work_version_work_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|reads.Work_version",
+        "n|sch|reads",
+        "n|tbl|reads.work_node_version",
+        "n|sch|reads",
+        "n|col|reads.Work_version.id",
+        "n|col|reads.Work_version.version",
+        "n|col|reads.work_node_version.id",
+        "n|col|reads.work_node_version.version",
+        "e|uniqueness|reads.work_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": [
+        "view",
+        "reads",
+        "Article_view"
+      ],
+      "writes": [
+        "s|view|reads.Article_view",
+        "n|view|reads.Article_view",
+        "e|view|reads.Article_view",
+        "n|rel|reads.Article_view",
+        "n|type|reads.Article_view"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": [
+        "view",
+        "reads",
+        "Notice_view"
+      ],
+      "writes": [
+        "s|view|reads.Notice_view",
+        "n|view|reads.Notice_view",
+        "e|view|reads.Notice_view",
+        "n|rel|reads.Notice_view",
+        "n|type|reads.Notice_view"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": [
+        "view",
+        "reads",
+        "Person_view"
+      ],
+      "writes": [
+        "s|view|reads.Person_view",
+        "n|view|reads.Person_view",
+        "e|view|reads.Person_view",
+        "n|rel|reads.Person_view",
+        "n|type|reads.Person_view"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": [
+        "view",
+        "reads",
+        "Work_view"
+      ],
+      "writes": [
+        "s|view|reads.Work_view",
+        "n|view|reads.Work_view",
+        "e|view|reads.Work_view",
+        "n|rel|reads.Work_view",
+        "n|type|reads.Work_view"
+      ],
+      "reads": [
+        "n|sch|reads"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "reads",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Article",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Article_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Notice",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Notice_locale",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "notice_node",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "notice_node_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Notice_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Person",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "person_node",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "person_node_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Person_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Work",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "work_node",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "work_node_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Work_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "words",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "cites",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "headline_in_locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "locale_base",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "locale_revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "locale_lineage",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "headline",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "pinned",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "open_statements",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "nickname",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "address",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "open_statements",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "rating",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "author",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "published_at",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "open_statements",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "Article_id_Work_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Work",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "Article_id_type_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Work",
+        "columnsTo": [
+          "id",
+          "type"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "Article_version_id_Article_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Article",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "Article_version_Work_version_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "version"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Work_version",
+        "columnsTo": [
+          "id",
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "Notice_id_notice_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "notice_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "Notice_id_type_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "notice_node",
+        "columnsTo": [
+          "id",
+          "type"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "Notice_locale_Notice_version_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "version"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Notice_version",
+        "columnsTo": [
+          "id",
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "notice_node_version_id_notice_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "notice_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "Notice_version_id_Notice_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Notice",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "Notice_version_notice_node_version_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "version"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "notice_node_version",
+        "columnsTo": [
+          "id",
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "Person_id_person_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "person_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "Person_id_type_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "person_node",
+        "columnsTo": [
+          "id",
+          "type"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "person_node_version_id_person_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "person_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "Person_version_id_Person_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Person",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "Person_version_person_node_version_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "version"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "person_node_version",
+        "columnsTo": [
+          "id",
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "Work_id_work_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "work_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "Work_id_type_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "work_node",
+        "columnsTo": [
+          "id",
+          "type"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "work_node_version_id_work_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "work_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "Work_version_id_Work_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "Work",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "Work_version_work_node_version_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "version"
+        ],
+        "schemaTo": "reads",
+        "tableTo": "work_node_version",
+        "columnsTo": [
+          "id",
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article_version",
+        "name": "Article_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_locale",
+        "name": "Notice_locale_pkey",
+        "columns": [
+          "id",
+          "version",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "notice_node_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice_version",
+        "name": "Notice_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "person_node_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person_version",
+        "name": "Person_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "work_node_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work_version",
+        "name": "Work_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "Article_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "Notice_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node",
+        "name": "notice_node_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "Person_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node",
+        "name": "person_node_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "Work_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node",
+        "name": "work_node_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "Article_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "Notice_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node",
+        "name": "notice_node_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "Person_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node",
+        "name": "person_node_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "Work_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node",
+        "name": "work_node_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Article",
+        "name": "Article_type_valid",
+        "value": "\"type\" IN ('Article')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Notice",
+        "name": "Notice_type_valid",
+        "value": "\"type\" IN ('Notice')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "notice_node_version",
+        "name": "notice_node_version_action_valid",
+        "value": "\"action\" IN ('create', 'update', 'delete')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Person",
+        "name": "Person_type_valid",
+        "value": "\"type\" IN ('Person')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "person_node_version",
+        "name": "person_node_version_action_valid",
+        "value": "\"action\" IN ('create', 'update', 'delete')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "Work",
+        "name": "Work_type_valid",
+        "value": "\"type\" IN ('Work', 'Article')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "table": "work_node_version",
+        "name": "work_node_version_action_valid",
+        "value": "\"action\" IN ('create', 'update', 'delete')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Article_view",
+        "definition": "select \"reads\".\"work_node_version\".\"id\", \"reads\".\"work_node_version\".\"version\", \"reads\".\"work_node_version\".\"action\", \"reads\".\"Work_version\".\"title\", \"reads\".\"Work_version\".\"rating\", \"reads\".\"Work_version\".\"author\", \"reads\".\"Work_version\".\"published_at\", \"reads\".\"Work_version\".\"open_statements\", \"reads\".\"Article_version\".\"words\", \"reads\".\"Article_version\".\"cites\", \"reads\".\"work_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"reads\".\"Article_version\" inner join \"reads\".\"work_node_version\" on ((\"reads\".\"Article_version\".\"id\" = \"reads\".\"work_node_version\".\"id\") and (\"reads\".\"Article_version\".\"version\" = \"reads\".\"work_node_version\".\"version\")) inner join \"reads\".\"work_node\" on \"reads\".\"Article_version\".\"id\" = \"reads\".\"work_node\".\"id\" inner join \"reads\".\"Work_version\" on ((\"reads\".\"Article_version\".\"id\" = \"reads\".\"Work_version\".\"id\") and (\"reads\".\"Article_version\".\"version\" = \"reads\".\"Work_version\".\"version\")) inner join \"reads\".\"work_node_version\" \"version_zero\" on ((\"reads\".\"Article_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"reads\".\"work_node_version\" \"newer\" where ((\"newer\".\"id\" = \"reads\".\"Article_version\".\"id\") and (\"newer\".\"version\" > \"reads\".\"Article_version\".\"version\")))",
+        "with": null,
+        "withNoData": null,
+        "using": null,
+        "tablespace": null,
+        "materialized": false,
+        "entityType": "views"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Notice_view",
+        "definition": "select \"reads\".\"notice_node_version\".\"id\", \"reads\".\"notice_node_version\".\"version\", \"reads\".\"notice_node_version\".\"action\", \"reads\".\"Notice_version\".\"headline\", \"reads\".\"Notice_version\".\"pinned\", \"reads\".\"Notice_version\".\"open_statements\", \"reads\".\"notice_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"reads\".\"Notice_version\" inner join \"reads\".\"notice_node_version\" on ((\"reads\".\"Notice_version\".\"id\" = \"reads\".\"notice_node_version\".\"id\") and (\"reads\".\"Notice_version\".\"version\" = \"reads\".\"notice_node_version\".\"version\")) inner join \"reads\".\"notice_node\" on \"reads\".\"Notice_version\".\"id\" = \"reads\".\"notice_node\".\"id\" inner join \"reads\".\"notice_node_version\" \"version_zero\" on ((\"reads\".\"Notice_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"reads\".\"notice_node_version\" \"newer\" where ((\"newer\".\"id\" = \"reads\".\"Notice_version\".\"id\") and (\"newer\".\"version\" > \"reads\".\"Notice_version\".\"version\")))",
+        "with": null,
+        "withNoData": null,
+        "using": null,
+        "tablespace": null,
+        "materialized": false,
+        "entityType": "views"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Person_view",
+        "definition": "select \"reads\".\"person_node_version\".\"id\", \"reads\".\"person_node_version\".\"version\", \"reads\".\"person_node_version\".\"action\", \"reads\".\"Person_version\".\"name\", \"reads\".\"Person_version\".\"nickname\", \"reads\".\"Person_version\".\"address\", \"reads\".\"Person_version\".\"open_statements\", \"reads\".\"person_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"reads\".\"Person_version\" inner join \"reads\".\"person_node_version\" on ((\"reads\".\"Person_version\".\"id\" = \"reads\".\"person_node_version\".\"id\") and (\"reads\".\"Person_version\".\"version\" = \"reads\".\"person_node_version\".\"version\")) inner join \"reads\".\"person_node\" on \"reads\".\"Person_version\".\"id\" = \"reads\".\"person_node\".\"id\" inner join \"reads\".\"person_node_version\" \"version_zero\" on ((\"reads\".\"Person_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"reads\".\"person_node_version\" \"newer\" where ((\"newer\".\"id\" = \"reads\".\"Person_version\".\"id\") and (\"newer\".\"version\" > \"reads\".\"Person_version\".\"version\")))",
+        "with": null,
+        "withNoData": null,
+        "using": null,
+        "tablespace": null,
+        "materialized": false,
+        "entityType": "views"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reads",
+        "name": "Work_view",
+        "definition": "select \"reads\".\"work_node_version\".\"id\", \"reads\".\"work_node_version\".\"version\", \"reads\".\"work_node_version\".\"action\", \"reads\".\"Work_version\".\"title\", \"reads\".\"Work_version\".\"rating\", \"reads\".\"Work_version\".\"author\", \"reads\".\"Work_version\".\"published_at\", \"reads\".\"Work_version\".\"open_statements\", \"reads\".\"work_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"reads\".\"Work_version\" inner join \"reads\".\"work_node_version\" on ((\"reads\".\"Work_version\".\"id\" = \"reads\".\"work_node_version\".\"id\") and (\"reads\".\"Work_version\".\"version\" = \"reads\".\"work_node_version\".\"version\")) inner join \"reads\".\"work_node\" on \"reads\".\"Work_version\".\"id\" = \"reads\".\"work_node\".\"id\" inner join \"reads\".\"work_node_version\" \"version_zero\" on ((\"reads\".\"Work_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"reads\".\"work_node_version\" \"newer\" where ((\"newer\".\"id\" = \"reads\".\"Work_version\".\"id\") and (\"newer\".\"version\" > \"reads\".\"Work_version\".\"version\")))",
+        "with": null,
+        "withNoData": null,
+        "using": null,
+        "tablespace": null,
+        "materialized": false,
+        "entityType": "views"
+      }
+    }
+  ]
+}
