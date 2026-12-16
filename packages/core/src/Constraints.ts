@@ -19,6 +19,9 @@ import * as Arr from "effect/Array";
 
 // ── Enum-valued text columns ──────────────────────────────────────────
 
+/** A standard-conforming SQL string literal: `'` doubled, nothing else escaped. */
+const quoteLiteral = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
 /**
  * `CHECK (column IN ('a', 'b', …))`, named `name`.
  *
@@ -39,14 +42,16 @@ import * as Arr from "effect/Array";
  * expression lives in the migration file, where a `$1` placeholder has nothing
  * to bind to. They come straight from the models' `as const` arrays, so the two
  * vocabularies cannot drift — a model change shows up as schema drift in the
- * consumer's migration-drift check until the migration is regenerated.
+ * consumer's migration-drift check until the migration is regenerated. Each
+ * value is quoted as a standard SQL string literal (a `'` doubled), so a value
+ * containing a quote stays one literal rather than ending the expression.
  */
 export const enumCheck = (
   name: string,
   column: ExtraConfigColumn,
   values: readonly string[],
 ): PgTableExtraConfigValue =>
-  check(name, sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`);
+  check(name, sql`${column} IN (${sql.raw(values.map(quoteLiteral).join(", "))})`);
 
 // ── Threaded `type` discriminator ─────────────────────────────────────
 

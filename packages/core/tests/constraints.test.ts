@@ -41,6 +41,15 @@ describe("enumCheck", () => {
     expect(query.params).toEqual([]);
   });
 
+  it("doubles a single quote so a value stays one literal", () => {
+    const table = pgTable("quoted", { status: text("status") }, (t) => [
+      enumCheck("quoted_status_valid", t.status, ["o'clock", "x') OR true --"]),
+    ]);
+    expect(dialect.sqlToQuery(getTableConfig(table).checks[0].value).sql).toBe(
+      `"quoted"."status" IN ('o''clock', 'x'') OR true --')`,
+    );
+  });
+
   it("emits an empty IN list unchanged for an empty vocabulary", () => {
     const table = pgTable("empty", { status: text("status") }, (t) => [
       enumCheck("empty_status_valid", t.status, []),
