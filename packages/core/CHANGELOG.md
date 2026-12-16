@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-drizzle-ext
 
+## 0.11.1
+
+### Patch Changes
+
+- [#320](https://github.com/thomasfosterau/effect-drizzle-ext/pull/320) [`9674228`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/96742283f636f41e7f525ad784560bf67dc31e83) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `enumCheck` now doubles single quotes in its vocabulary values, so a value containing `'` renders as one SQL string literal instead of breaking (or injecting into) the generated CHECK. Values without a quote render byte-identically, so existing migrations see no drift.
+
 ## 0.11.0
 
 ### Patch Changes
