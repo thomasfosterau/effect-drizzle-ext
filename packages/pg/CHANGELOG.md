@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-drizzle-ext-pg
 
+## 0.11.1
+
+### Patch Changes
+
+- Updated dependencies [[`9674228`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/96742283f636f41e7f525ad784560bf67dc31e83)]:
+  - @thomasfosterau/effect-drizzle-ext@0.11.1
+
 ## 0.11.0
 
 ### Minor Changes
