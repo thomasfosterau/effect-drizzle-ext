@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-drizzle-ext-pg
 
+## 0.12.0
+
+### Patch Changes
+
+- [#327](https://github.com/thomasfosterau/effect-drizzle-ext/pull/327) [`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `./Chain` writes a version's keyed-level rows in one multi-row `INSERT` instead of one statement per key.
+- Updated dependencies [[`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01), [`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01), [`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01)]:
+  - @thomasfosterau/effect-drizzle-ext@0.12.0
+
 ## 0.11.1
 
 ### Patch Changes
