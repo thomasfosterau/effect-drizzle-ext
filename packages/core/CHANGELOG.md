@@ -1,5 +1,19 @@
 # @thomasfosterau/effect-drizzle-ext
 
+## 0.12.0
+
+### Minor Changes
+
+- [#327](https://github.com/thomasfosterau/effect-drizzle-ext/pull/327) [`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Compile.compile` emits an order and keyset a plain index can serve, keeping the same rows in the same order. A key that can't be `NULL` (a base table's own `NOT NULL` column, or a path named in the new `notNull` option, such as a view's `id`) sorts without a `NULLS` clause, and a cursor page ANDs a bound on the first key (`key >= v` ascending, `key <= v` descending when the key can't be `NULL`) ahead of the keyset disjunction. The query SQL changes; no DDL does. The compile guide lists the index each order needs.
+
+- [#327](https://github.com/thomasfosterau/effect-drizzle-ext/pull/327) [`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `jsonbSchema` no longer parses a string the driver hands back a second time, so a stored jsonb string such as `"123"`, `"null"` or `"[1,2]"` reads back as that string instead of failing or decoding as a number, null or array. Reads now decode the driver's value straight through the schema.
+  
+  Breaking for a driver that returns `jsonb` as raw JSON text (node-pg, under `@effect/sql-pg`, parses it and needs no change): pass `jsonbSchema(schema, { driverReturnsText: true })`.
+
+- [#327](https://github.com/thomasfosterau/effect-drizzle-ext/pull/327) [`3d9df53`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3d9df53d3824a7b190448e8d8919275b81234c01) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Derived `CHECK` constraints are now the intersection of every bound a schema declares. `numericBounds` keeps the stricter bound on each side (an exclusive bound wins a tie), so it returns at most one key per side, and `deriveCheckConstraintsFrom` narrows hand-written bounds the same way before it renders `BETWEEN`.
+  
+  The emitted DDL changes only for a column whose schema stacks several checks on one side (`isGreaterThanOrEqualTo(5)` with `isGreaterThanOrEqualTo(0)`, or `isGreaterThan(0)` with `isGreaterThanOrEqualTo(-5)`): its constraint now matches the schema (`col >= 5`; `col > 0 AND col <= 10` instead of `col BETWEEN -5 AND 10`). Its name's suffix can change with it (`_non_negative` becomes `_min` when a minimum stricter than `0` wins), unless it pins `checkName`. Every other constraint is byte-identical. Run `db:generate` after upgrading: an empty migration means no column was affected.
+
 ## 0.11.1
 
 ### Patch Changes
