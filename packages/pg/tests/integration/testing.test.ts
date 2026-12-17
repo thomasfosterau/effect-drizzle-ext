@@ -26,8 +26,12 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Schema from "effect/Schema";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { integrationDatabaseLayer, integrationLayerWith } from "./database-url.ts";
+import { afterAll, beforeAll, describe, expect } from "vite-plus/test";
+import {
+  integrationDatabaseLayer,
+  integrationLayer,
+  integrationLayerWith,
+} from "./database-url.ts";
 import { makePgDatabase } from "../../src/PgDatabase.ts";
 import { makeTestTransaction } from "../../src/Testing.ts";
 
@@ -169,62 +173,77 @@ integrationLayerWith(
  * The Promise runner, for suites that drive their own runtime: what it adds
  * over {@link inTestTransaction} is the rejection a plain `it` awaits.
  */
-describe("runInTestTransaction against a live database", () => {
-  const runtime = ManagedRuntime.make(integrationDatabaseLayer(database));
+integrationLayer(database)((it) => {
+  describe("runInTestTransaction against a live database", () => {
+    const runtime = ManagedRuntime.make(integrationDatabaseLayer(database));
 
-  beforeAll(() => runtime.runPromise(createProbe(PROMISE_PROBE)));
+    beforeAll(() => runtime.runPromise(createProbe(PROMISE_PROBE)));
 
-  afterAll(async () => {
-    await runtime.runPromise(dropProbe(PROMISE_PROBE));
-    await runtime.dispose();
-  });
+    // `afterAll` hooks run last-registered first: drop the probe, then dispose.
+    afterAll(() => runtime.dispose());
+    afterAll(() => runtime.runPromise(dropProbe(PROMISE_PROBE)));
 
-  test("rolls back: a row written in one run is absent in the next", async () => {
-    await runInTestTransaction(
-      runtime,
+    it.effect("rolls back: a row written in one run is absent in the next", () =>
       Effect.gen(function* () {
-        yield* insertProbe(PROMISE_PROBE, 1);
-        // Visible inside the transaction that wrote it …
-        expect(yield* probeRows(PROMISE_PROBE)).toEqual([1]);
+        yield* Effect.promise(() =>
+          runInTestTransaction(
+            runtime,
+            Effect.gen(function* () {
+              yield* insertProbe(PROMISE_PROBE, 1);
+              // Visible inside the transaction that wrote it …
+              expect(yield* probeRows(PROMISE_PROBE)).toEqual([1]);
+            }),
+          ),
+        );
+
+        // … and gone the moment the harness transaction rolled back.
+        yield* Effect.promise(() =>
+          runInTestTransaction(
+            runtime,
+            Effect.gen(function* () {
+              expect(yield* probeRows(PROMISE_PROBE)).toEqual([]);
+            }),
+          ),
+        );
       }),
     );
 
-    // … and gone the moment the harness transaction rolled back.
-    await runInTestTransaction(
-      runtime,
+    it.effect("rolls back even when the body fails, and rejects with a legible message", () =>
       Effect.gen(function* () {
-        expect(yield* probeRows(PROMISE_PROBE)).toEqual([]);
+        yield* Effect.promise(() =>
+          expect(
+            runInTestTransaction(
+              runtime,
+              Effect.gen(function* () {
+                yield* insertProbe(PROMISE_PROBE, 2);
+                return yield* new SpecFailure({ message: "the spec decided this run fails" });
+              }),
+            ),
+          ).rejects.toThrow(/the spec decided this run fails/),
+        );
+
+        yield* Effect.promise(() =>
+          runInTestTransaction(
+            runtime,
+            Effect.gen(function* () {
+              expect(yield* probeRows(PROMISE_PROBE)).toEqual([]);
+            }),
+          ),
+        );
       }),
     );
-  });
 
-  test("rolls back even when the body fails, and rejects with a legible message", async () => {
-    await expect(
-      runInTestTransaction(
-        runtime,
-        Effect.gen(function* () {
-          yield* insertProbe(PROMISE_PROBE, 2);
-          return yield* new SpecFailure({ message: "the spec decided this run fails" });
-        }),
+    it.effect("surfaces a driver failure legibly rather than as an opaque Cause", () =>
+      // A genuine SQL fault: the message has to reach the matcher.
+      Effect.promise(() =>
+        expect(
+          withTestTransaction(runtime)(
+            Effect.flatMap(CurrentTransaction, (tx) =>
+              tx.execute(sql`SELECT * FROM a_table_that_does_not_exist`),
+            ),
+          ),
+        ).rejects.toThrow(/a_table_that_does_not_exist/),
       ),
-    ).rejects.toThrow(/the spec decided this run fails/);
-
-    await runInTestTransaction(
-      runtime,
-      Effect.gen(function* () {
-        expect(yield* probeRows(PROMISE_PROBE)).toEqual([]);
-      }),
     );
-  });
-
-  test("surfaces a driver failure legibly rather than as an opaque Cause", async () => {
-    // A genuine SQL fault: the message has to reach the matcher.
-    await expect(
-      withTestTransaction(runtime)(
-        Effect.flatMap(CurrentTransaction, (tx) =>
-          tx.execute(sql`SELECT * FROM a_table_that_does_not_exist`),
-        ),
-      ),
-    ).rejects.toThrow(/a_table_that_does_not_exist/);
   });
 });

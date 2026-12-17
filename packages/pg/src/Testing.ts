@@ -9,7 +9,6 @@
 
 import type { AnyRelations } from "drizzle-orm/relations";
 import * as Arr from "effect/Array";
-import * as Cause from "effect/Cause";
 import type * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -366,20 +365,14 @@ export const makeTestTransaction = <
       );
     });
 
-  const runInTestTransaction = async <R, A, E>(
+  // `runPromise` rejects with `Cause.squash` of the failure: a typed `Fail`'s
+  // error (keeps `_tag` and message) or a `Die`'s thrown defect. A raw `Cause`
+  // would serialise in vitest as `{ _tag: 'Die', defect: [Object] }` with an
+  // empty `.message`, so `.rejects.toThrow(/…/)` would never match.
+  const runInTestTransaction = <R, A, E>(
     runtime: ManagedRuntime.ManagedRuntime<R | Key, SqlError>,
     effect: Effect.Effect<A, E, R | Key | `${Key}/CurrentTransaction`>,
-  ): Promise<A> => {
-    const exit = await runtime.runPromiseExit(inTestTransaction(effect));
-    if (Exit.isSuccess(exit)) return exit.value;
-    // Project the `Cause` to something a test can assert on. Throwing the raw
-    // `Cause` makes vitest serialise it as `{ _tag: 'Die', defect: [Object] }`
-    // with an empty `.message`, so `.rejects.toThrow(/…/)` never matches and a
-    // defect's real error is invisible. `Cause.squash` collapses the cause to
-    // its underlying value — a typed `Fail`'s error (keeps `_tag` + message)
-    // or a `Die`'s thrown defect (a real `Error` with a message + stack).
-    throw Cause.squash(exit.cause);
-  };
+  ): Promise<A> => runtime.runPromise(inTestTransaction(effect));
 
   return {
     inTestTransaction,

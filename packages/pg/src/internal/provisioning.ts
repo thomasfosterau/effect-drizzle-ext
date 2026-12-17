@@ -357,12 +357,16 @@ const startContainer = (
 ): Effect.Effect<Redacted.Redacted<string>, ContainerStartFailed, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.tryPromise({
-      try: async () => {
-        const { PostgreSqlContainer } = await import("@testcontainers/postgresql");
-        return new PostgreSqlContainer(image).start();
-      },
+      try: () => import("@testcontainers/postgresql"),
       catch: (cause) => new ContainerStartFailed({ image, server, cause }),
-    }),
+    }).pipe(
+      Effect.flatMap(({ PostgreSqlContainer }) =>
+        Effect.tryPromise({
+          try: () => new PostgreSqlContainer(image).start(),
+          catch: (cause) => new ContainerStartFailed({ image, server, cause }),
+        }),
+      ),
+    ),
     // An `acquireRelease` finalizer can't fail, so a failed stop is a defect.
     (container) =>
       Effect.tryPromise({

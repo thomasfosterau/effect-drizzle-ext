@@ -33,10 +33,10 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The severities below keep every Effect rule visible in the editor,
-        // but a "warning" still fails the patched tsc by default — this flag
-        // is what actually makes warnings non-blocking in the check tasks.
-        "ignoreEffectWarningsInTscExitCode": true,
+        // A "warning" fails the patched tsc, so `vp run check` blocks on every
+        // rule below. A site that can't take the fix gets an unprefixed
+        // `@effect-diagnostics-next-line <rule>:off` with its reason.
+        "ignoreEffectWarningsInTscExitCode": false,
         "diagnosticSeverity": {
           "abortControllerInEffect": "warning",
           "asyncFunction": "warning",
