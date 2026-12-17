@@ -1033,10 +1033,17 @@ export const makeVersionChain = <
       yield* Option.match(keyed, {
         onNone: () => Effect.void,
         onSome: ({ name, table }) =>
-          Effect.forEach(
-            R.toEntries(keyedLevel),
-            ([key, values]) => tx.insert(table).values({ ...values, id, version, [name]: key }),
-            { concurrency: 1, discard: true },
+          Arr.match(
+            Arr.map(R.toEntries(keyedLevel), ([key, values]) => ({
+              ...values,
+              id,
+              version,
+              [name]: key,
+            })),
+            {
+              onEmpty: () => Effect.void,
+              onNonEmpty: (rows) => Effect.asVoid(tx.insert(table).values(rows)),
+            },
           ),
       });
     });

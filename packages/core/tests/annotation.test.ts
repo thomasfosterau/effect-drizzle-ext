@@ -178,6 +178,35 @@ describe("dbTable annotation", () => {
 });
 
 describe("numericBounds", () => {
+  it("keeps the stricter of two bounds on one side, whatever their order", () => {
+    expect(
+      numericBounds(
+        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(5), Schema.isGreaterThanOrEqualTo(0)),
+      ),
+    ).toStrictEqual(Option.some({ minimum: 5 }));
+    expect(
+      numericBounds(Schema.Finite.check(Schema.isLessThan(3), Schema.isLessThanOrEqualTo(10))),
+    ).toStrictEqual(Option.some({ exclusiveMaximum: 3 }));
+  });
+
+  it("narrows mixed inclusive and exclusive bounds to one per side", () => {
+    expect(
+      numericBounds(
+        Schema.Finite.check(
+          Schema.isGreaterThan(0),
+          Schema.isLessThanOrEqualTo(10),
+          Schema.isGreaterThanOrEqualTo(-5),
+        ),
+      ),
+    ).toStrictEqual(Option.some({ exclusiveMinimum: 0, maximum: 10 }));
+    expect(
+      numericBounds(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(2), Schema.isGreaterThan(2))),
+    ).toStrictEqual(Option.some({ exclusiveMinimum: 2 }));
+    expect(
+      numericBounds(Schema.Finite.check(Schema.isGreaterThan(1), Schema.isGreaterThanOrEqualTo(2))),
+    ).toStrictEqual(Option.some({ minimum: 2 }));
+  });
+
   it("recovers a two-sided inclusive bound", () => {
     expect(
       numericBounds(Schema.Finite.check(Schema.isBetween({ minimum: -4000, maximum: 2100 }))),

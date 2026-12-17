@@ -16,6 +16,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import type * as SchemaRepresentation from "effect/SchemaRepresentation";
+import { intersectBounds } from "./internal/bounds.ts";
 import { DerivationError } from "./internal/derivationError.ts";
 import { buildTree, type CheckedTreeSpec, type Tree } from "./internal/tree.ts";
 
@@ -378,12 +379,18 @@ const checkFragment = (check: SchemaAST.Check<never>): Option.Option<JsonSchema.
         ),
       );
 
-/** Merge a fragment's numeric bound keys over `bounds` (the later check wins a key). */
+/**
+ * Tighten `bounds` by a fragment's numeric bound keys: the stricter bound wins
+ * each side, so the result is the intersection every check enforces.
+ */
 const mergeBounds = (fragment: JsonSchema.JsonSchema, bounds: NumericBounds): NumericBounds =>
-  Arr.reduce(BOUND_KEYS, bounds, (acc, key) => {
-    const value = fragment[key];
-    return P.isNumber(value) ? { ...acc, [key]: value } : acc;
-  });
+  intersectBounds(
+    bounds,
+    R.filter(
+      R.fromEntries(Arr.map(BOUND_KEYS, (key) => [key, fragment[key]] as const)),
+      P.isNumber,
+    ),
+  );
 
 /**
  * Merge the numeric-bound fragments of a check list over `bounds`.

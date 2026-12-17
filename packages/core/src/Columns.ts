@@ -9,7 +9,6 @@
  */
 import type { EncodingError } from "effect/encoding";
 import { Hex } from "effect/encoding";
-import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -29,21 +28,27 @@ import type {
  */
 const JsonText = Schema.fromJsonString(Schema.Unknown);
 const encodeJsonText = Schema.encodeSync(JsonText);
-const decodeJsonText = Schema.decodeUnknownOption(JsonText);
+const decodeJsonText = Schema.decodeUnknownSync(JsonText);
+
+/** Options for {@link jsonbSchema}. */
+export interface JsonbSchemaOptions {
+  /**
+   * Whether the driver hands `jsonb` back as raw JSON text rather than a parsed
+   * value. Decided per driver, never per value: a parsed jsonb string such as
+   * `"123"` is indistinguishable from the text `123`. Defaults to `false`:
+   * node-pg, which `@effect/sql-pg` uses, parses `jsonb`.
+   */
+  readonly driverReturnsText?: boolean;
+}
 
 /**
  * Builds a typed JSONB Drizzle custom type backed by an Effect Schema.
  *
  * Values are stored as PostgreSQL `jsonb`. The schema validates on both
  * read (`fromDriver`) and write (`toDriver`): writing encodes through the
- * schema and then through {@link JsonText}; reading decodes unknown driver
- * output straight through the schema.
- *
- * The driver this library ships a Postgres binding for (node-pg, via
- * `@effect/sql-pg`) already parses `jsonb` columns before `fromDriver` sees
- * them, so the `typeof value === "string"` branch below is dead under that
- * driver — it exists for a driver that hands back raw JSON text instead,
- * and is exercised directly by this module's tests.
+ * schema and then through {@link JsonText}; reading decodes the driver's
+ * output through the schema, after parsing it as JSON text only when
+ * `driverReturnsText` says the driver doesn't parse `jsonb` itself.
  *
  * Nullable columns are handled transparently — `null` values pass through
  * Drizzle without reaching this codec, so `.nullable()` is not required on
@@ -56,12 +61,16 @@ const decodeJsonText = Schema.decodeUnknownOption(JsonText);
  * encode.
  */
 export const jsonbSchema =
-  <S extends Schema.Codec<unknown, unknown, never, never>>(schema: S) =>
+  <S extends Schema.Codec<unknown, unknown, never, never>>(
+    schema: S,
+    options?: JsonbSchemaOptions,
+  ) =>
   (
     name: string,
   ): PgCustomColumnBuilder<ConvertCustomConfig<{ data: S["Type"]; driverData: unknown }>> => {
     const encode = Schema.encodeSync(schema);
     const decode = Schema.decodeUnknownSync(schema);
+    const parseText = options?.driverReturnsText === true;
     return customType<{ data: S["Type"]; driverData: unknown }>({
       dataType() {
         return "jsonb";
@@ -70,11 +79,7 @@ export const jsonbSchema =
         return encodeJsonText(encode(value));
       },
       fromDriver(value) {
-        if (!P.isString(value)) return decode(value);
-        return Option.match(decodeJsonText(value), {
-          onNone: () => decode(value),
-          onSome: (parsed) => decode(parsed),
-        });
+        return decode(parseText && P.isString(value) ? decodeJsonText(value) : value);
       },
     })(name);
   };
