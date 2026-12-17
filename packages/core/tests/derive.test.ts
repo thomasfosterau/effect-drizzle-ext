@@ -255,6 +255,30 @@ describe("deriveFieldCheckConstraints", () => {
   });
 });
 
+describe("deriveFieldCheckConstraints over Schema.OptionFromNullOr", () => {
+  const value = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }));
+  const meta = { column: "rating", pg: "integer", notNull: false } as const;
+
+  /** The rendered CHECKs of a one-column table whose attribute is `schema`. */
+  const rendered = (schema: Schema.Top) => {
+    const fields = { rating: dbColumn(schema, meta) };
+    const table = pgTable(
+      "rated",
+      deriveColumnsWith(builders).fromFields(fields),
+      deriveFieldCheckConstraints(fields, "rated"),
+    );
+    const dialect = new PgDialect();
+    return getTableConfig(table).checks.map((c) => [c.name, dialect.sqlToQuery(c.value).sql]);
+  };
+
+  it("derives the CHECK the NullOr spelling derives, so switching needs no migration", () => {
+    expect(rendered(Schema.OptionFromNullOr(value))).toEqual(rendered(Schema.NullOr(value)));
+    expect(rendered(Schema.OptionFromNullOr(value))).toEqual([
+      ["rated_rating_range", '"rated"."rating" IS NULL OR "rated"."rating" BETWEEN 1 AND 5'],
+    ]);
+  });
+});
+
 describe("deriveFieldCheckConstraints over Schema.Int", () => {
   const intFields = {
     count: dbColumn(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), {

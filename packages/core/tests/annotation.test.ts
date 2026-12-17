@@ -225,6 +225,16 @@ describe("numericBounds", () => {
     ).toEqual(Option.some({ minimum: 0 }));
   });
 
+  it("reads an OptionFromNullOr's value schema as it reads the NullOr shape", () => {
+    const value = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }));
+    expect(numericBounds(Schema.OptionFromNullOr(value))).toEqual(
+      numericBounds(Schema.NullOr(value)),
+    );
+    expect(numericBounds(Schema.OptionFromNullOr(value))).toEqual(
+      Option.some({ minimum: 1, maximum: 5 }),
+    );
+  });
+
   it("returns none for an unbounded schema", () => {
     expect(numericBounds(Schema.String)).toStrictEqual(Option.none());
     expect(numericBounds(Schema.Finite)).toStrictEqual(Option.none());
