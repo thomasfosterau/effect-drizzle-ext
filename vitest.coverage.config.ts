@@ -1,7 +1,9 @@
 /**
  * The root `test:coverage` run: every unit suite under one Istanbul map, which
  * `fallow audit` reads. Separate from vite.config.ts, whose `test` block is
- * the integration run.
+ * the integration run. It measures and never gates: Vitest reads `coverage`
+ * only from this root config, so the packages' thresholds apply only to their
+ * own `test:coverage` task, which `ci` runs.
  */
 
 import { defineConfig } from "vite-plus";
