@@ -10,20 +10,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { it } from "@effect/vitest";
+import { describe, expect } from "vite-plus/test";
 import { MigrationError, readMigrations, splitStatements } from "../src/Migrations.ts";
 
 const FIXTURE_MIGRATIONS = `${import.meta.dirname}/fixtures/migrations`;
-
-/** The suite's runtime: the Node file system and path services. */
-const runtime = ManagedRuntime.make(NodeServices.layer);
-afterAll(() => runtime.dispose());
-
-const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>): Promise<A> =>
-  runtime.runPromise(effect);
 
 /** A stand-in for the driver error a failed statement carries. */
 class StatementFailed extends Schema.TaggedError<StatementFailed>()("StatementFailed", {
@@ -46,33 +39,35 @@ describe("splitStatements", () => {
 });
 
 describe("readMigrations", () => {
-  it("reads the fixture chain in directory-name order", async () => {
-    const migrations = await run(readMigrations(FIXTURE_MIGRATIONS));
-    expect(migrations.map((m) => m.name)).toEqual([
-      "20260925111534_widget",
-      "20260925111541_widget-retired-at",
-      "20261105002649_ontology-tree",
-      "20261107070600_ontology-views",
-      "20261107072244_version-fk-cascade",
-      "20261107073635_keyed-pointer",
-      "20261112063057_person-wikidata-id",
-      "20261112160706_view-head-antijoin",
-      "20261112163910_collection-branch",
-      "20261112164138_branch-view-single-driver",
-      "20261112193408_branch-view-case-check",
-      "20261112222142_leaf-view-fenced-tail",
-      "20261120050207_outbox",
-      "20261120133109_refinable-party",
-      "20261127054358_diamond-tree",
-    ]);
-    expect(migrations[0]?.statements[0]).toBe('CREATE SCHEMA "fixture";');
-    expect(migrations[0]?.statements).toHaveLength(5);
-    expect(migrations[1]?.statements).toHaveLength(1);
-  });
+  it.effect("reads the fixture chain in directory-name order", () =>
+    Effect.gen(function* () {
+      const migrations = yield* readMigrations(FIXTURE_MIGRATIONS);
+      expect(migrations.map((m) => m.name)).toEqual([
+        "20260925111534_widget",
+        "20260925111541_widget-retired-at",
+        "20261105002649_ontology-tree",
+        "20261107070600_ontology-views",
+        "20261107072244_version-fk-cascade",
+        "20261107073635_keyed-pointer",
+        "20261112063057_person-wikidata-id",
+        "20261112160706_view-head-antijoin",
+        "20261112163910_collection-branch",
+        "20261112164138_branch-view-single-driver",
+        "20261112193408_branch-view-case-check",
+        "20261112222142_leaf-view-fenced-tail",
+        "20261120050207_outbox",
+        "20261120133109_refinable-party",
+        "20261127054358_diamond-tree",
+      ]);
+      expect(migrations[0]?.statements[0]).toBe('CREATE SCHEMA "fixture";');
+      expect(migrations[0]?.statements).toHaveLength(5);
+      expect(migrations[1]?.statements).toHaveLength(1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  it("orders by name, skips loose files and directories without migration.sql", async () => {
-    const migrations = await run(
-      Effect.scoped(
+  it.effect("orders by name, skips loose files and directories without migration.sql", () =>
+    Effect.gen(function* () {
+      const migrations = yield* Effect.scoped(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -86,13 +81,13 @@ describe("readMigrations", () => {
           yield* fs.writeFileString(path.join(dir, "0000_loose.sql"), "SELECT 0;");
           return yield* readMigrations(dir);
         }),
-      ),
-    );
-    expect(migrations).toEqual([
-      { name: "0001_first", statements: ["SELECT 1;"] },
-      { name: "0002_second", statements: ["SELECT 2;"] },
-    ]);
-  });
+      );
+      expect(migrations).toEqual([
+        { name: "0001_first", statements: ["SELECT 1;"] },
+        { name: "0002_second", statements: ["SELECT 2;"] },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
 
 describe("MigrationError", () => {

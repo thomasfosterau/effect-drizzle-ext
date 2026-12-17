@@ -211,6 +211,27 @@ export default defineConfig({
           "effect/use-path-service": "off",
         },
       },
+      // A spec is an entry point: it provides its own layers where it runs,
+      // and a promise it awaits that rejects is a failing spec, which a defect
+      // reports as well as a typed error would.
+      {
+        files: ["**/tests/**"],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+          "effect/effect-promise-vs-trypromise": "off",
+        },
+      },
+      // Vitest's global setup is the integration run's own boundary: it has to
+      // hand Vitest a promise.
+      {
+        files: [
+          "packages/pg/tests/integration/global-setup.ts",
+          "packages/domain/tests/integration/global-setup.ts",
+        ],
+        rules: {
+          "effect/effect-run-in-body": "off",
+        },
+      },
       // The integration specs' raw `sql<…>` rows are typed by the statement's
       // type argument, but the driver hands back what Postgres sends (a
       // `count(*)` is a string), so the `Number(…)` the rule calls redundant
@@ -322,7 +343,7 @@ export default defineConfig({
       // Testcontainers one (packages/pg/tests/integration/global-setup.ts).
       // One connection per fork, so one fork.
       "test:integration": {
-        command: "VITEST_MAX_WORKERS=1 vp test run --retry=1 --no-isolate",
+        command: "VITEST_MAX_WORKERS=1 vp test run --no-isolate",
         cache: false,
       },
       fallow: {
@@ -381,6 +402,8 @@ export default defineConfig({
       "packages/pg/tests/integration/global-setup.ts",
       "packages/domain/tests/integration/global-setup.ts",
     ],
+    // Evaluated by Vite in bare Node, before any Effect runtime exists.
+    // @effect-diagnostics-next-line processEnv:off
     maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 2),
   },
 });

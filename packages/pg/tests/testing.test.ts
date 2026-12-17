@@ -282,99 +282,134 @@ const queryFailure = (): SqlError =>
   });
 
 describe("runInTestTransaction", () => {
-  it("opens an outer boundary, nests the spec's own, and always rolls the outer back", async () => {
-    const fake = makeFake({});
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("opens an outer boundary, nests the spec's own, and always rolls the outer back", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    const value = await runInTestTransaction(fake.runtime, Effect.succeed("answer"));
+      const value = yield* Effect.promise(() =>
+        runInTestTransaction(fake.runtime, Effect.succeed("answer")),
+      );
 
-    expect(value).toBe("answer");
-    // 1 = the harness's always-rollback transaction; 2 = the `transact` the
-    // spec's effect is wrapped in, a SAVEPOINT on the same connection.
-    expect(fake.events).toEqual(["open:1", "open:2", "commit:2", "rollback:1"]);
-  });
+      expect(value).toBe("answer");
+      // 1 = the harness's always-rollback transaction; 2 = the `transact` the
+      // spec's effect is wrapped in, a SAVEPOINT on the same connection.
+      expect(fake.events).toEqual(["open:1", "open:2", "commit:2", "rollback:1"]);
+    }),
+  );
 
-  it("provides CurrentTransaction to the spec's effect", async () => {
-    const fake = makeFake({});
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("provides CurrentTransaction to the spec's effect", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    const opensTransactions = await runInTestTransaction(
-      fake.runtime,
-      Effect.map(services.CurrentTransaction, (tx) => P.isFunction(tx.transaction)),
-    );
+      const opensTransactions = yield* Effect.promise(() =>
+        runInTestTransaction(
+          fake.runtime,
+          Effect.map(services.CurrentTransaction, (tx) => P.isFunction(tx.transaction)),
+        ),
+      );
 
-    expect(opensTransactions).toBe(true);
-  });
+      expect(opensTransactions).toBe(true);
+    }),
+  );
 
-  it("rolls back and rejects with a legible failure when the body fails", async () => {
-    const fake = makeFake({});
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("rolls back and rejects with a legible failure when the body fails", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    await expect(
-      runInTestTransaction(
-        fake.runtime,
-        Effect.fail(new TestFault({ message: "the spec's own failure" })),
-      ),
-    ).rejects.toThrow(/the spec's own failure/);
+      yield* Effect.promise(() =>
+        expect(
+          runInTestTransaction(
+            fake.runtime,
+            Effect.fail(new TestFault({ message: "the spec's own failure" })),
+          ),
+        ).rejects.toThrow(/the spec's own failure/),
+      );
 
-    expect(fake.events).toEqual(["open:1", "open:2", "rollback:2", "rollback:1"]);
-  });
+      expect(fake.events).toEqual(["open:1", "open:2", "rollback:2", "rollback:1"]);
+    }),
+  );
 
-  it("projects a DEFECT to its underlying error, not to an opaque Cause", async () => {
-    const fake = makeFake({});
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("projects a DEFECT to its underlying error, not to an opaque Cause", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    // Without `Cause.squash` this serialises as `{ _tag: 'Die', defect: … }`
-    // with an empty `.message` and the regex never matches.
-    await expect(
-      runInTestTransaction(fake.runtime, Effect.die(new TestFault({ message: "a thrown defect" }))),
-    ).rejects.toThrow(/a thrown defect/);
-  });
+      // Without `Cause.squash` this serialises as `{ _tag: 'Die', defect: … }`
+      // with an empty `.message` and the regex never matches.
+      yield* Effect.promise(() =>
+        expect(
+          runInTestTransaction(
+            fake.runtime,
+            Effect.die(new TestFault({ message: "a thrown defect" })),
+          ),
+        ).rejects.toThrow(/a thrown defect/),
+      );
+    }),
+  );
 
-  it("never leaks the rollback sentinel to the caller", async () => {
-    const fake = makeFake({});
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("never leaks the rollback sentinel to the caller", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    const value = await runInTestTransaction(fake.runtime, Effect.succeed(1));
-    expect(value).toBe(1);
-    expect(fake.events).toContain("rollback:1");
-  });
+      const value = yield* Effect.promise(() =>
+        runInTestTransaction(fake.runtime, Effect.succeed(1)),
+      );
+      expect(value).toBe(1);
+      expect(fake.events).toContain("rollback:1");
+    }),
+  );
 
-  it("retries a connect-seam failure that happened BEFORE the body ran", async () => {
-    const fake = makeFake({
-      failOpen: (attempt) => (attempt === 1 ? Option.some(connectSeamFailure()) : Option.none()),
-    });
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("retries a connect-seam failure that happened BEFORE the body ran", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({
+        failOpen: (attempt) => (attempt === 1 ? Option.some(connectSeamFailure()) : Option.none()),
+      });
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    const value = await runInTestTransaction(fake.runtime, Effect.succeed("second attempt"));
+      const value = yield* Effect.promise(() =>
+        runInTestTransaction(fake.runtime, Effect.succeed("second attempt")),
+      );
 
-    expect(value).toBe("second attempt");
-    expect(fake.attempts()).toBe(2);
-    expect(fake.events).toEqual(["open-failed:1", "open:1", "open:2", "commit:2", "rollback:1"]);
-  });
+      expect(value).toBe("second attempt");
+      expect(fake.attempts()).toBe(2);
+      expect(fake.events).toEqual(["open-failed:1", "open:1", "open:2", "commit:2", "rollback:1"]);
+    }),
+  );
 
-  it("does NOT retry a connect-seam failure once the body has already run", async () => {
-    // Guard 2: re-running here would double-execute the spec's side effects.
-    const fake = makeFake({ failAfterBody: connectSeamFailure() });
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("does NOT retry a connect-seam failure once the body has already run", () =>
+    Effect.gen(function* () {
+      // Guard 2: re-running here would double-execute the spec's side effects.
+      const fake = makeFake({ failAfterBody: connectSeamFailure() });
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    await expect(runInTestTransaction(fake.runtime, Effect.succeed(1))).rejects.toThrow(
-      /unexpected outer failure/,
-    );
-    expect(fake.attempts()).toBe(1);
-  });
+      yield* Effect.promise(() =>
+        expect(runInTestTransaction(fake.runtime, Effect.succeed(1))).rejects.toThrow(
+          /unexpected outer failure/,
+        ),
+      );
+      expect(fake.attempts()).toBe(1);
+    }),
+  );
 
-  it("does NOT retry a failure that is not a connect-seam one", async () => {
-    // Guard 1: a constraint rejection from the spec's own query is a real
-    // failure. Nothing was captured, so the outer-failure branch reports it.
-    const fake = makeFake({ failOpen: () => Option.some(queryFailure()) });
-    const { runInTestTransaction } = makeTestTransaction(fake.database);
+  it.effect("does NOT retry a failure that is not a connect-seam one", () =>
+    Effect.gen(function* () {
+      // Guard 1: a constraint rejection from the spec's own query is a real
+      // failure. Nothing was captured, so the outer-failure branch reports it.
+      const fake = makeFake({ failOpen: () => Option.some(queryFailure()) });
+      const { runInTestTransaction } = makeTestTransaction(fake.database);
 
-    await expect(runInTestTransaction(fake.runtime, Effect.succeed(1))).rejects.toThrow(
-      /outer transaction failed/,
-    );
-    expect(fake.attempts()).toBe(1);
-  });
+      yield* Effect.promise(() =>
+        expect(runInTestTransaction(fake.runtime, Effect.succeed(1))).rejects.toThrow(
+          /outer transaction failed/,
+        ),
+      );
+      expect(fake.attempts()).toBe(1);
+    }),
+  );
 });
 
 describe("inTestTransaction", () => {
@@ -412,47 +447,53 @@ describe("inTestTransaction", () => {
 });
 
 describe("withTestTransaction", () => {
-  it("binds the runtime once and otherwise behaves as runInTestTransaction", async () => {
-    const fake = makeFake({});
-    const { withTestTransaction } = makeTestTransaction(fake.database);
-    const run = withTestTransaction(fake.runtime);
+  it.effect("binds the runtime once and otherwise behaves as runInTestTransaction", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { withTestTransaction } = makeTestTransaction(fake.database);
+      const run = withTestTransaction(fake.runtime);
 
-    expect(await run(Effect.succeed("bound"))).toBe("bound");
-    expect(fake.events).toEqual(["open:1", "open:2", "commit:2", "rollback:1"]);
-  });
+      expect(yield* Effect.promise(() => run(Effect.succeed("bound")))).toBe("bound");
+      expect(fake.events).toEqual(["open:1", "open:2", "commit:2", "rollback:1"]);
+    }),
+  );
 });
 
 describe("attemptInSavepoint", () => {
-  it("nests a boundary on the ambient handle and hands back the Exit", async () => {
-    const fake = makeFake({});
-    const { runInTestTransaction, attemptInSavepoint } = makeTestTransaction(fake.database);
+  it.effect("nests a boundary on the ambient handle and hands back the Exit", () =>
+    Effect.gen(function* () {
+      const fake = makeFake({});
+      const { runInTestTransaction, attemptInSavepoint } = makeTestTransaction(fake.database);
 
-    const outcome = await runInTestTransaction(
-      fake.runtime,
-      Effect.gen(function* () {
-        const rejected = yield* attemptInSavepoint(
-          Effect.fail(new TestFault({ message: "constraint rejected" })),
-        );
-        // The enclosing transaction is still usable — that is the point.
-        const accepted = yield* attemptInSavepoint(Effect.succeed("ok"));
-        return { rejected: rejected._tag, accepted: accepted._tag };
-      }),
-    );
+      const outcome = yield* Effect.promise(() =>
+        runInTestTransaction(
+          fake.runtime,
+          Effect.gen(function* () {
+            const rejected = yield* attemptInSavepoint(
+              Effect.fail(new TestFault({ message: "constraint rejected" })),
+            );
+            // The enclosing transaction is still usable — that is the point.
+            const accepted = yield* attemptInSavepoint(Effect.succeed("ok"));
+            return { rejected: rejected._tag, accepted: accepted._tag };
+          }),
+        ),
+      );
 
-    expect(outcome).toEqual({ rejected: "Failure", accepted: "Success" });
-    // Depth 3 twice: a SAVEPOINT inside the spec's own transaction (2),
-    // itself inside the harness's (1). The failing one rolled back alone.
-    expect(fake.events).toEqual([
-      "open:1",
-      "open:2",
-      "open:3",
-      "rollback:3",
-      "open:3",
-      "commit:3",
-      "commit:2",
-      "rollback:1",
-    ]);
-  });
+      expect(outcome).toEqual({ rejected: "Failure", accepted: "Success" });
+      // Depth 3 twice: a SAVEPOINT inside the spec's own transaction (2),
+      // itself inside the harness's (1). The failing one rolled back alone.
+      expect(fake.events).toEqual([
+        "open:1",
+        "open:2",
+        "open:3",
+        "rollback:3",
+        "open:3",
+        "commit:3",
+        "commit:2",
+        "rollback:1",
+      ]);
+    }),
+  );
 });
 
 describe("testDatabaseLayer", () => {

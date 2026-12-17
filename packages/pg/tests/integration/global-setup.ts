@@ -15,11 +15,11 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as FileSystem from "effect/FileSystem";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
-import { existsSync } from "node:fs";
 import { provisionTestDatabase } from "../../src/Testing.ts";
 
 /** The committed fixture chain; an absolute path, so the database name is per-checkout. */
@@ -28,20 +28,23 @@ const MIGRATIONS_DIR = `${import.meta.dirname}/../fixtures/migrations`;
 /** Matches CI's service container (ci.yml) and the website / gardeneria applications'. */
 const CONTAINER_IMAGE = "pgvector/pgvector:pg17";
 
-export default async function setup(): Promise<() => Promise<void>> {
-  if (existsSync(".env")) process.loadEnvFile(".env");
-  const runtime = ManagedRuntime.make(NodeServices.layer);
-  const scope = await runtime.runPromise(Scope.make());
-  const database = await runtime.runPromise(
-    provisionTestDatabase({
-      migrationsDir: MIGRATIONS_DIR,
-      dbNamePrefix: "effect_drizzle_ext",
-      image: CONTAINER_IMAGE,
-    }).pipe(Scope.provide(scope)),
-  );
+const setup = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  if (yield* fs.exists(".env")) process.loadEnvFile(".env");
+  const scope = yield* Scope.make();
+  const database = yield* provisionTestDatabase({
+    migrationsDir: MIGRATIONS_DIR,
+    dbNamePrefix: "effect_drizzle_ext",
+    image: CONTAINER_IMAGE,
+  }).pipe(Scope.provide(scope));
+  // The worker forks read the URL from their inherited environment; only a
+  // write to the process environment reaches them.
+  // @effect-diagnostics-next-line processEnvInEffect:off
   process.env.DATABASE_URL_TEST = Redacted.value(database.url);
-  return async () => {
-    await runtime.runPromise(Scope.close(scope, Exit.void));
-    await runtime.dispose();
-  };
-}
+  return scope;
+}).pipe(Effect.provide(NodeServices.layer));
+
+export default (): Promise<() => Promise<void>> =>
+  Effect.runPromise(setup).then(
+    (scope) => (): Promise<void> => Effect.runPromise(Scope.close(scope, Exit.void)),
+  );

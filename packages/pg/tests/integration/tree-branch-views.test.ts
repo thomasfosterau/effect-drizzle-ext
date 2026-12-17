@@ -440,9 +440,12 @@ const WIDE_UNKNOWN = oddId(4); // type names no level; b1's chain at the head
  * `(id, type)` arcs), and an index on the branch level.
  */
 const seedWide = Effect.fn("branchViews.seedWide")(function* (branch: WideBranch, nodes: number) {
+  const [from, to] = yield* Effect.tryPromise({
+    try: () => Promise.all([generateDrizzleJson({}), generateDrizzleJson(branch.module)]),
+    catch: (cause) => new WideSchemaError({ cause }),
+  });
   const ddl = yield* Effect.tryPromise({
-    try: async () =>
-      generateMigration(await generateDrizzleJson({}), await generateDrizzleJson(branch.module)),
+    try: () => generateMigration(from, to),
     catch: (cause) => new WideSchemaError({ cause }),
   });
   const { leaves, schema } = branch;

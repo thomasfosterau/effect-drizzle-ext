@@ -7,10 +7,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { PgClient } from "@effect/sql-pg";
 import { applyMigrations } from "@thomasfosterau/effect-drizzle-ext-pg/Migrations";
+import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as Redacted from "effect/Redacted";
 import { SqlClient } from "effect/sql/SqlClient";
 
 const MIGRATIONS_DIR = `${import.meta.dirname}/../fixtures/migrations`;
@@ -25,15 +24,14 @@ const migrate = Effect.fn("domain/globalSetup.migrate")(function* () {
   return yield* applyMigrations(MIGRATIONS_DIR);
 });
 
-export default async function setup(): Promise<void> {
-  // Read here, not through Config: the provider snapshots the environment
-  // before packages/pg's setup sets it.
-  const url = Redacted.make(process.env.DATABASE_URL_TEST ?? "");
-  const layer = PgClient.layer({ url, maxConnections: 1 }).pipe(
-    Layer.provideMerge(NodeServices.layer),
-  );
-  const runtime = ManagedRuntime.make(layer);
-  // A failure fails the whole run, so the pool only needs closing on success.
-  await runtime.runPromise(migrate());
-  await runtime.dispose();
-}
+const setup = Effect.gen(function* () {
+  const url = yield* Config.Redacted("DATABASE_URL_TEST");
+  return yield* migrate().pipe(Effect.provide(PgClient.layer({ url, maxConnections: 1 })));
+}).pipe(
+  Effect.provide(NodeServices.layer),
+  // A provider of its own, which reads the environment on first use: by then
+  // packages/pg's setup has set `DATABASE_URL_TEST`.
+  Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()),
+);
+
+export default (): Promise<void> => Effect.runPromise(Effect.asVoid(setup));

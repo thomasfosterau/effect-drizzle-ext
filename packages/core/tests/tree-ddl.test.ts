@@ -111,7 +111,7 @@ const linesWith = (lines: ReadonlyArray<string>, word: string) =>
   Arr.filter(lines, (line) => line.startsWith(`  ${word}`));
 
 describe("tree DDL: single-parent trees", () => {
-  it("emits the FRBR spine's tables and views unchanged", async () => {
+  it("emits the FRBR spine's tables and views unchanged", () => {
     const tables = makeTreeTables(frbrTree, {
       schema,
       builders,
@@ -123,10 +123,12 @@ describe("tree DDL: single-parent trees", () => {
       branches: { work: true, agent: true },
       pointers: { live: ["book", "person"] },
     });
-    await expect(ddlOf({ tables, views })).toMatchFileSnapshot("./__snapshots__/tree-ddl.frbr.txt");
+    return expect(ddlOf({ tables, views })).toMatchFileSnapshot(
+      "./__snapshots__/tree-ddl.frbr.txt",
+    );
   });
 
-  it("emits the BFO branches' tables and views unchanged", async () => {
+  it("emits the BFO branches' tables and views unchanged", () => {
     const tables = makeTreeTables(bfoTree, {
       schema,
       builders,
@@ -136,13 +138,15 @@ describe("tree DDL: single-parent trees", () => {
       schema,
       branches: { continuant: true, material_entity: true, process: true },
     });
-    await expect(ddlOf({ tables, views })).toMatchFileSnapshot("./__snapshots__/tree-ddl.bfo.txt");
+    return expect(ddlOf({ tables, views })).toMatchFileSnapshot("./__snapshots__/tree-ddl.bfo.txt");
   });
 
-  it("emits the flat family's tables and views unchanged", async () => {
+  it("emits the flat family's tables and views unchanged", () => {
     const tables = makeTreeTables(flatTree, { schema, builders });
     const views = makeTreeViews(flatTree, tables, { schema, branches: { works: true } });
-    await expect(ddlOf({ tables, views })).toMatchFileSnapshot("./__snapshots__/tree-ddl.flat.txt");
+    return expect(ddlOf({ tables, views })).toMatchFileSnapshot(
+      "./__snapshots__/tree-ddl.flat.txt",
+    );
   });
 });
 
@@ -191,9 +195,6 @@ describe("tree DDL: a diamond", () => {
     expect(ebookArm).toContain(`"ontology"."ebook_version"`);
   });
 
-  it("emits the whole diamond's tables and views", async () => {
-    await expect(ddlOf({ tables, views })).toMatchFileSnapshot(
-      "./__snapshots__/tree-ddl.diamond.txt",
-    );
-  });
+  it("emits the whole diamond's tables and views", () =>
+    expect(ddlOf({ tables, views })).toMatchFileSnapshot("./__snapshots__/tree-ddl.diamond.txt"));
 });

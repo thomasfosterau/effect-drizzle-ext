@@ -7,6 +7,8 @@
  */
 
 import { createRequire } from "node:module";
+// Evaluated by Vite in bare Node, before any Effect runtime exists.
+// @effect-diagnostics-next-line nodeBuiltinImport:off
 import { dirname, join } from "node:path";
 import * as R from "effect/Record";
 import type { ViteUserConfig } from "vite-plus";

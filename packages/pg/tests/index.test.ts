@@ -17,7 +17,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import { describe, expect, it } from "vite-plus/test";
+import { it } from "@effect/vitest";
+import { describe, expect } from "vite-plus/test";
 import {
   makePgDatabase,
   type PgDatabaseClient,
@@ -79,44 +80,50 @@ describe("makePgDatabase", () => {
 });
 
 describe("pgClientFromUrl", () => {
-  it("pings at build, so an unreachable server fails the build", async () => {
-    const exit = await Effect.runPromiseExit(
-      Effect.scoped(
-        Effect.asVoid(
-          Layer.build(
-            pgClientFromUrl({ url: UNREACHABLE, maxConnections: 1, connectTimeout: "2 seconds" }),
+  it.live("pings at build, so an unreachable server fails the build", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(
+        Effect.scoped(
+          Effect.asVoid(
+            Layer.build(
+              pgClientFromUrl({ url: UNREACHABLE, maxConnections: 1, connectTimeout: "2 seconds" }),
+            ),
           ),
         ),
-      ),
-    );
-    expect(exit._tag).toBe("Failure");
-  });
+      );
+      expect(exit._tag).toBe("Failure");
+    }),
+  );
 });
 
 describe("pgClientFromPool", () => {
-  it("builds without connecting, and closes cleanly with its scope", async () => {
-    const exit = await Effect.runPromiseExit(
-      Effect.gen(function* () {
-        const context = yield* Layer.build(pgClientFromPool({ connectionString: UNREACHABLE }));
-        // The client is in the context and nothing has talked to a server:
-        // port 1 refuses every connection, so a ping would have failed the
-        // build already.
-        expect(Context.get(context, PgClient.PgClient)).toBeDefined();
-      }).pipe(Effect.scoped),
-    );
-    expect(exit._tag).toBe("Success");
-  });
+  it.live("builds without connecting, and closes cleanly with its scope", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(
+        Effect.gen(function* () {
+          const context = yield* Layer.build(pgClientFromPool({ connectionString: UNREACHABLE }));
+          // The client is in the context and nothing has talked to a server:
+          // port 1 refuses every connection, so a ping would have failed the
+          // build already.
+          expect(Context.get(context, PgClient.PgClient)).toBeDefined();
+        }).pipe(Effect.scoped),
+      );
+      expect(exit._tag).toBe("Success");
+    }),
+  );
 
-  it("surfaces the connection failure on the first query instead", async () => {
-    const exit = await Effect.runPromiseExit(
-      Effect.gen(function* () {
-        const context = yield* Layer.build(
-          pgClientFromPool({ connectionString: UNREACHABLE, connectTimeout: "2 seconds" }),
-        );
-        const client = Context.get(context, PgClient.PgClient);
-        return yield* client`SELECT 1`;
-      }).pipe(Effect.scoped),
-    );
-    expect(exit._tag).toBe("Failure");
-  });
+  it.live("surfaces the connection failure on the first query instead", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(
+        Effect.gen(function* () {
+          const context = yield* Layer.build(
+            pgClientFromPool({ connectionString: UNREACHABLE, connectTimeout: "2 seconds" }),
+          );
+          const client = Context.get(context, PgClient.PgClient);
+          return yield* client`SELECT 1`;
+        }).pipe(Effect.scoped),
+      );
+      expect(exit._tag).toBe("Failure");
+    }),
+  );
 });

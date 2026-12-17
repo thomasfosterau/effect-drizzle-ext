@@ -523,9 +523,12 @@ const MARKER_INDEX = "fence_m1_c1";
  * items, the three indexes the plan specs read, and `ANALYZE`.
  */
 const seedTree = Effect.fn("leafFence.seedTree")(function* (tree: FencedTree, nodes: number) {
+  const [from, to] = yield* Effect.tryPromise({
+    try: () => Promise.all([generateDrizzleJson({}), generateDrizzleJson(tree.module)]),
+    catch: (cause) => new FencedSchemaError({ cause }),
+  });
   const ddl = yield* Effect.tryPromise({
-    try: async () =>
-      generateMigration(await generateDrizzleJson({}), await generateDrizzleJson(tree.module)),
+    try: () => generateMigration(from, to),
     catch: (cause) => new FencedSchemaError({ cause }),
   });
   const s = tree.schema;

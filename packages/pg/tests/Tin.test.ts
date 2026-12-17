@@ -21,7 +21,9 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import * as Option from "effect/Option";
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import { describe, expect, expectTypeOf } from "vite-plus/test";
 import {
   fullScore,
   highlight,
@@ -218,20 +220,21 @@ describe("tinIndex", () => {
     expect(tinIndexParameters({})).toEqual({});
   });
 
-  it("is the DDL drizzle-kit generates", async () => {
-    const table = pgTable("docs", { id: serial().primaryKey(), body: text().notNull() }, (t) => [
-      tinIndex("docs_body_tin", t.body, { stemmer: "en", k1: 1.5, scoreStopWords: ["the", "a"] }),
-      tinIndex("docs_lower_tin", sql`lower(${t.body})`).where(sql`${t.id} > 0`),
-    ]);
-    const statements = await generateMigration(
-      await generateDrizzleJson({}),
-      await generateDrizzleJson({ table }),
-    );
-    expect(statements).toContain(
-      `CREATE INDEX "docs_body_tin" ON "docs" USING tin ("body") WITH (k1=1.5, score_stop_words='the,a', stemmer=en);`,
-    );
-    expect(statements).toContain(
-      `CREATE INDEX "docs_lower_tin" ON "docs" USING tin (lower("body")) WHERE "id" > 0;`,
-    );
-  });
+  it.effect("is the DDL drizzle-kit generates", () =>
+    Effect.gen(function* () {
+      const table = pgTable("docs", { id: serial().primaryKey(), body: text().notNull() }, (t) => [
+        tinIndex("docs_body_tin", t.body, { stemmer: "en", k1: 1.5, scoreStopWords: ["the", "a"] }),
+        tinIndex("docs_lower_tin", sql`lower(${t.body})`).where(sql`${t.id} > 0`),
+      ]);
+      const before = yield* Effect.promise(() => generateDrizzleJson({}));
+      const after = yield* Effect.promise(() => generateDrizzleJson({ table }));
+      const statements = yield* Effect.promise(() => generateMigration(before, after));
+      expect(statements).toContain(
+        `CREATE INDEX "docs_body_tin" ON "docs" USING tin ("body") WITH (k1=1.5, score_stop_words='the,a', stemmer=en);`,
+      );
+      expect(statements).toContain(
+        `CREATE INDEX "docs_lower_tin" ON "docs" USING tin (lower("body")) WHERE "id" > 0;`,
+      );
+    }),
+  );
 });
