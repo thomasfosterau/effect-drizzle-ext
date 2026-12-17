@@ -6,6 +6,9 @@ The Effect ↔ Drizzle bridge: Effect Schema → Drizzle column derivation with 
 
 **Disclaimer:** This repository and package have been created using Claude Code. The package's API and functionality is in flux, so expect churn and breaking changes.
 
+> [!NOTE]
+> **Maintenance only**: fixes, no new features. New work happens in [effect-orm](https://github.com/thomasfosterau/effect-orm); see [Moving to effect-orm](https://github.com/thomasfosterau/effect-drizzle-ext/blob/trunk/docs/migrating-to-effect-orm.md).
+
 ## Install
 
 ```bash
