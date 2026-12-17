@@ -17,6 +17,7 @@ import {
 import * as Arr from "effect/Array";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+import { intersectBounds } from "./internal/bounds.ts";
 import { DerivationError } from "./internal/derivationError.ts";
 import {
   fieldColumnBounds,
@@ -249,10 +250,11 @@ const comparisonParts = (column: ExtraConfigColumn, bounds: ColumnBounds): SQL[]
 };
 
 /**
- * The bound expression for one column (without the nullability guard): a
- * both-sides-inclusive bound renders as `col BETWEEN min AND max` — matching
- * the hand-authored year-range constraints in the consuming applications — and
- * anything else as the {@link comparisonParts} joined with `AND`.
+ * The bound expression for one column (without the nullability guard), over
+ * bounds already narrowed to one per side: a both-sides-inclusive bound renders
+ * as `col BETWEEN min AND max` — matching the hand-authored year-range
+ * constraints in the consuming applications — and anything else as the
+ * {@link comparisonParts} joined with `AND`.
  */
 const boundExpression = (column: ExtraConfigColumn, bounds: ColumnBounds): SQL =>
   bounds.minimum !== undefined && bounds.maximum !== undefined
@@ -266,7 +268,9 @@ const boundExpression = (column: ExtraConfigColumn, bounds: ColumnBounds): SQL =
  * `${tableName}_${column}_${suffix}` (see {@link boundSuffix} for the canonical
  * suffixes) unless the column annotation pins a `checkName`. A nullable
  * column's expression is guarded with `col IS NULL OR …`, matching the
- * hand-authored precedents.
+ * hand-authored precedents. Several bounds on one side narrow to the stricter
+ * (an exclusive bound wins a tie), so the CHECK admits exactly what the schema
+ * does.
  *
  * Returns a callback shaped for a table factory's `extraConstraints` seam: it
  * receives the table's columns keyed by **attribute** name (not SQL column
@@ -277,7 +281,8 @@ const boundExpression = (column: ExtraConfigColumn, bounds: ColumnBounds): SQL =
 export const deriveCheckConstraintsFrom =
   (bounds: Record<string, ColumnBounds>, tableName: string) =>
   (table: Record<string, ExtraConfigColumn>): PgTableExtraConfigValue[] =>
-    Arr.map(R.toEntries(bounds), ([attribute, columnBounds]) => {
+    Arr.map(R.toEntries(bounds), ([attribute, declared]) => {
+      const columnBounds: ColumnBounds = { column: declared.column, ...intersectBounds(declared) };
       const column = table[attribute];
       if (column === undefined) {
         throw new DerivationError({

@@ -75,46 +75,42 @@ describe("jsonbSchema", () => {
     expect(columnNamed(table, "data").getSQLType()).toBe("jsonb");
   });
 
-  it("round trips: object in -> JSON string out -> object back", () => {
+  it("round trips through a driver that parses jsonb (node-pg's actual behaviour)", () => {
     const table = pgTable("widget", { data: jsonbSchema(Fixture)("data") });
     const column = columnNamed(table, "data");
     const value = { id: "a", count: 3 };
 
     const driverValue = toDriver(column, value);
     expect(driverValue).toBeTypeOf("string");
-    expect(Schema.decodeSync(Json)(driverValue)).toEqual(value);
-
-    const roundTripped = fromDriver(column, driverValue);
-    expect(roundTripped).toEqual(value);
+    // node-pg parses jsonb before this codec ever sees it.
+    expect(column.mapFromDriverValue(Schema.decodeSync(Json)(driverValue))).toEqual(value);
   });
 
-  it("decodes driver output handed back already-parsed (node-pg's actual behaviour)", () => {
-    const table = pgTable("widget", { data: jsonbSchema(Fixture)("data") });
-    const column = columnNamed(table, "data");
-    const value = { id: "b", count: 7 };
+  it("never re-parses a jsonb string the driver already parsed", () => {
+    const Text = jsonbSchema(Schema.String)("data");
+    const Mixed = jsonbSchema(Schema.Union([Schema.String, Schema.Finite, Schema.Null]))("data");
+    const text = columnNamed(pgTable("widget", { data: Text }), "data");
+    const mixed = columnNamed(pgTable("widget", { data: Mixed }), "data");
 
-    // node-pg parses jsonb before this codec ever sees it, so `fromDriver`
-    // receives the object directly, not the JSON text `toDriver` produced.
-    const decoded = fromDriver(column, value);
-    expect(decoded).toEqual(value);
+    Arr.forEach(["123", "null", "true", "[1,2]", '"quoted"'], (stored) => {
+      const parsed: unknown = Schema.decodeSync(Json)(text.mapToDriverValue(stored));
+      expect(text.mapFromDriverValue(parsed)).toBe(stored);
+      expect(mixed.mapFromDriverValue(parsed)).toBe(stored);
+    });
   });
 
-  it("decodes a raw JSON string — the branch kept for a driver that hands back text", () => {
-    const table = pgTable("widget", { data: jsonbSchema(Fixture)("data") });
-    const column = columnNamed(table, "data");
+  it("parses raw JSON text when the driver says it returns text", () => {
+    const table = pgTable("widget", {
+      data: jsonbSchema(Fixture, { driverReturnsText: true })("data"),
+      label: jsonbSchema(Schema.String, { driverReturnsText: true })("label"),
+    });
+    const data = columnNamed(table, "data");
+    const label = columnNamed(table, "label");
     const value = { id: "c", count: 9 };
 
-    const decoded = fromDriver(column, Schema.encodeSync(Json)(value));
-    expect(decoded).toEqual(value);
-  });
-
-  it("falls through to decoding the raw string when it isn't valid JSON", () => {
-    const table = pgTable("widget", { data: jsonbSchema(Fixture)("data") });
-    const column = columnNamed(table, "data");
-
-    // Not valid JSON, and not a Fixture either — both the JSON.parse and the
-    // schema decode fail, so this exercises the `onNone` fallback path.
-    expect(() => fromDriver(column, "{not valid json")).toThrow("Expected object");
+    expect(fromDriver(data, toDriver(data, value))).toEqual(value);
+    expect(label.mapFromDriverValue(label.mapToDriverValue("123"))).toBe("123");
+    expect(() => fromDriver(data, "{not valid json")).toThrow("JSON");
   });
 
   it("throws on a value the schema rejects", () => {

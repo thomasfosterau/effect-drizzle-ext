@@ -318,6 +318,51 @@ describe("deriveCheckConstraintsFrom", () => {
   });
 });
 
+describe("deriveCheckConstraintsFrom over overlapping bounds", () => {
+  it("renders the intersection, never BETWEEN past an exclusive bound", () => {
+    const fields = {
+      score: dbColumn(
+        Schema.Finite.check(
+          Schema.isGreaterThan(0),
+          Schema.isLessThanOrEqualTo(10),
+          Schema.isGreaterThanOrEqualTo(-5),
+        ),
+        { column: "score", pg: "integer", notNull: true },
+      ),
+    };
+    const table = pgTable(
+      "overlap",
+      deriveColumnsWith(builders).fromFields(fields),
+      deriveFieldCheckConstraints(fields, "overlap"),
+    );
+    const checks = getTableConfig(table).checks;
+    expect(checks.map((c) => [c.name, new PgDialect().sqlToQuery(c.value).sql])).toEqual([
+      ["overlap_score_range", '"overlap"."score" > 0 AND "overlap"."score" <= 10'],
+    ]);
+  });
+
+  it("narrows hand-written bounds that hold both forms on one side", () => {
+    const table = pgTable(
+      "gauge",
+      { reading: integer("reading").notNull() },
+      deriveCheckConstraintsFrom(
+        {
+          reading: {
+            column: { column: "reading", pg: "integer", notNull: true },
+            minimum: 5,
+            exclusiveMinimum: 0,
+            maximum: 9,
+          },
+        },
+        "gauge",
+      ),
+    );
+    expect(new PgDialect().sqlToQuery(getTableConfig(table).checks[0].value).sql).toBe(
+      '"gauge"."reading" BETWEEN 5 AND 9',
+    );
+  });
+});
+
 describe("type-level precision", () => {
   it("keeps each derived column's builder type (compile-time)", () => {
     const derived = deriveColumnsWith(builders).fromFields(widgetFields);
