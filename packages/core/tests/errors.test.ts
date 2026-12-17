@@ -13,11 +13,14 @@ import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Clock from "effect/Clock";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { SqlError, UniqueViolation as SqlUniqueViolation } from "effect/sql/SqlError";
 import {
   catchConstraintViolation,
@@ -381,36 +384,69 @@ const flaky = <F>(attempts: Ref.Ref<number>, failures: number, failure: F) =>
   );
 
 describe("retryTransaction", () => {
-  it.live("re-runs a serialization failure or deadlock until it commits", () =>
+  it.effect("re-runs a serialization failure or deadlock until it commits", () =>
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0);
-      const result = yield* flaky(attempts, 2, drizzleWrapped(deadlockFixture)).pipe(
+      const fiber = yield* flaky(attempts, 2, drizzleWrapped(deadlockFixture)).pipe(
         retryTransaction({ base: "1 millis" }),
+        Effect.forkChild,
       );
-      expect(result).toBe("committed");
+      yield* TestClock.adjust("1 second");
+      expect(yield* Fiber.join(fiber)).toBe("committed");
       expect(yield* Ref.get(attempts)).toBe(3);
     }),
   );
 
-  it.live("gives up after `times` retries with the last failure", () =>
+  it.effect("backs off 50 ms, then 100 ms, then 200 ms (each ±20 %), then gives up", () =>
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0);
-      const exit = yield* Effect.exit(
-        flaky(attempts, 10, serializationFixture).pipe(
-          retryTransaction({ times: 2, base: "1 millis" }),
-        ),
+      const fiber = yield* flaky(attempts, 10, serializationFixture).pipe(
+        retryTransaction(),
+        Effect.exit,
+        Effect.forkChild,
       );
-      expect(exit).toStrictEqual(Exit.fail(serializationFixture));
+      const start = yield* Clock.currentTimeMillis;
+      // Attempt n + 1 runs between the sums of the earliest and the latest
+      // jittered delays so far: [40, 60], [120, 180], [280, 420] ms. Read the
+      // count just before each window opens and once it has closed.
+      yield* Effect.forEach(
+        [
+          [39, 1],
+          [60, 2],
+          [119, 2],
+          [180, 3],
+          [279, 3],
+          [420, 4],
+        ] as const,
+        ([at, expected]) =>
+          Effect.gen(function* () {
+            yield* TestClock.setTime(start + at);
+            expect(yield* Ref.get(attempts)).toBe(expected);
+          }),
+        { concurrency: 1, discard: true },
+      );
+      expect(yield* Fiber.join(fiber)).toStrictEqual(Exit.fail(serializationFixture));
+    }),
+  );
+
+  it.effect("gives up after `times` retries with the last failure", () =>
+    Effect.gen(function* () {
+      const attempts = yield* Ref.make(0);
+      const fiber = yield* flaky(attempts, 10, serializationFixture).pipe(
+        retryTransaction({ times: 2, base: "1 millis" }),
+        Effect.exit,
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("1 second");
+      expect(yield* Fiber.join(fiber)).toStrictEqual(Exit.fail(serializationFixture));
       expect(yield* Ref.get(attempts)).toBe(3);
     }),
   );
 
-  it.live("never retries a constraint violation", () =>
+  it.effect("never retries a constraint violation", () =>
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0);
-      const exit = yield* Effect.exit(
-        flaky(attempts, 1, uniqueFixture).pipe(retryTransaction({ base: "1 millis" })),
-      );
+      const exit = yield* Effect.exit(flaky(attempts, 1, uniqueFixture).pipe(retryTransaction()));
       expect(exit).toStrictEqual(Exit.fail(uniqueFixture));
       expect(yield* Ref.get(attempts)).toBe(1);
     }),

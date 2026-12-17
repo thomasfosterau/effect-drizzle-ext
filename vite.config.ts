@@ -39,13 +39,13 @@ export default defineConfig({
     },
     rules: {
       "eslint/no-unused-vars": [
-        "warn",
+        "error",
         {
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
         },
       ],
-      "eslint/prefer-const": "warn",
+      "eslint/prefer-const": "error",
       // `_tag` is the discriminant of every Effect tagged union and error
       // class (and of Drizzle's `_` type carrier); reading it is the point.
       "eslint/no-underscore-dangle": ["error", { allow: ["_tag"] }],
@@ -265,7 +265,8 @@ export default defineConfig({
         command: [
           "vp check",
           "vp run --concurrency-limit 2 check",
-          "vp run -r test:unit",
+          // Each package's suite under its own coverage thresholds.
+          "vp run -r test:coverage",
           "vp run test:integration",
           "vp run -r build",
           "vp run docgen",
@@ -301,7 +302,8 @@ export default defineConfig({
         cache: false,
       },
       // Every unit suite under one Istanbul map, which `fallow audit` reads
-      // (see vitest.coverage.config.ts).
+      // (see vitest.coverage.config.ts). Measures only: the thresholds are
+      // each package's own, enforced by `vp run -r test:coverage` in `ci`.
       "test:coverage": {
         command: "vp test run --config vitest.coverage.config.ts --coverage",
         cache: false,

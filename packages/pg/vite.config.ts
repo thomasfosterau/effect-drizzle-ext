@@ -30,7 +30,7 @@ const test: TestUserConfig = {
     // Most of this package only does something against a live database; the
     // unit gate covers the pure surface (connect-retry classification, the
     // rollback-signal walk, layer composition). Ratchet upward as it grows.
-    thresholds: { statements: 40, branches: 30, functions: 40, lines: 40 },
+    thresholds: { statements: 65, branches: 60, functions: 65, lines: 65 },
   },
 };
 // `VITEST_MAX_WORKERS` caps the worker pool only when set; unset, the key stays
