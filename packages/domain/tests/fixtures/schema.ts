@@ -18,7 +18,20 @@ import { OntologyTree } from "@thomasfosterau/effect-drizzle-ext-domain";
 import { outboxColumns, outboxConstraints } from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import { sql } from "drizzle-orm";
 import { check, integer, pgSchema, text } from "drizzle-orm/pg-core";
+import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+
+/** The fixture reads a key it never declared. */
+class MissingFixtureKey extends Schema.TaggedError<MissingFixtureKey>()("MissingFixtureKey", {
+  key: Schema.String,
+}) {}
+
+/** A key the fixture itself declares, so absence means the fixture is wrong. */
+const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+  Option.getOrElse(R.get(record, key), () => {
+    throw new MissingFixtureKey({ key });
+  });
 
 /** The fixture's own Postgres schema, exported so drizzle-kit creates it. */
 export const domain = pgSchema("domain");
@@ -91,7 +104,9 @@ export const workTables = makeTreeTables(workTree, {
 
 export const workNode = workTables.root.identity;
 export const workNodeVersion = workTables.root.version;
-export const work = workTables.levels.Work.stable;
-export const workVersion = workTables.levels.Work.version;
-export const book = workTables.levels.Book.stable;
-export const bookVersion = workTables.levels.Book.version;
+const workLevel = declared(workTables.levels, "Work");
+const bookLevel = declared(workTables.levels, "Book");
+export const work = workLevel.stable;
+export const workVersion = workLevel.version;
+export const book = bookLevel.stable;
+export const bookVersion = bookLevel.version;

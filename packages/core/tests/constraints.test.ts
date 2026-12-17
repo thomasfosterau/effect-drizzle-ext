@@ -11,6 +11,7 @@
  * @module tests/constraints
  */
 
+import * as Arr from "effect/Array";
 import { describe, expect, it } from "vite-plus/test";
 import { getTableConfig, PgDialect, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { enumCheck, discriminatorConstraintsFor } from "../src/Constraints.ts";
@@ -36,7 +37,7 @@ describe("enumCheck", () => {
     ]);
     const checks = getTableConfig(table).checks;
     expect(checks.map((c) => c.name)).toEqual(["post_status_valid"]);
-    const query = dialect.sqlToQuery(checks[0].value);
+    const query = dialect.sqlToQuery(Arr.getUnsafe(checks, 0).value);
     expect(query.sql).toBe(`"post"."status" IN ('draft', 'published')`);
     expect(query.params).toEqual([]);
   });
@@ -45,7 +46,7 @@ describe("enumCheck", () => {
     const table = pgTable("quoted", { status: text("status") }, (t) => [
       enumCheck("quoted_status_valid", t.status, ["o'clock", "x') OR true --"]),
     ]);
-    expect(dialect.sqlToQuery(getTableConfig(table).checks[0].value).sql).toBe(
+    expect(dialect.sqlToQuery(Arr.getUnsafe(getTableConfig(table).checks, 0).value).sql).toBe(
       `"quoted"."status" IN ('o''clock', 'x'') OR true --')`,
     );
   });
@@ -54,7 +55,7 @@ describe("enumCheck", () => {
     const table = pgTable("empty", { status: text("status") }, (t) => [
       enumCheck("empty_status_valid", t.status, []),
     ]);
-    expect(dialect.sqlToQuery(getTableConfig(table).checks[0].value).sql).toBe(
+    expect(dialect.sqlToQuery(Arr.getUnsafe(getTableConfig(table).checks, 0).value).sql).toBe(
       `"empty"."status" IN ()`,
     );
   });
@@ -76,34 +77,39 @@ describe("discriminatorConstraintsFor", () => {
   it("emits UNIQUE(id, type) with the default name", () => {
     const config = tableFor("branch");
     expect(config.uniqueConstraints.map((u) => u.name)).toEqual(["branch_id_type_unique"]);
-    expect(config.uniqueConstraints[0].columns.map((c) => c.name)).toEqual(["id", "type"]);
+    expect(Arr.getUnsafe(config.uniqueConstraints, 0).columns.map((c) => c.name)).toEqual([
+      "id",
+      "type",
+    ]);
   });
 
   it("emits the composite (id, type) -> parent (id, type) foreign key", () => {
     const config = tableFor("branch");
     expect(config.foreignKeys.length).toBe(1);
-    const reference = config.foreignKeys[0].reference();
+    const reference = Arr.getUnsafe(config.foreignKeys, 0).reference();
     expect(reference.name).toBe("branch_id_type_fk");
     expect(reference.columns.map((c) => c.name)).toEqual(["id", "type"]);
     expect(reference.foreignColumns.map((c) => c.name)).toEqual(["id", "type"]);
     // Drizzle materialises an unspecified referential action as "no action".
-    expect(config.foreignKeys[0].onUpdate).toBe("no action");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).onUpdate).toBe("no action");
   });
 
   it("gives the composite FK ON UPDATE CASCADE when the branch is refinable", () => {
-    expect(tableFor("branch", { refinable: true }).foreignKeys[0].onUpdate).toBe("cascade");
+    expect(Arr.getUnsafe(tableFor("branch", { refinable: true }).foreignKeys, 0).onUpdate).toBe(
+      "cascade",
+    );
   });
 
   it("narrows type to the level's subtree leaves, parameterised", () => {
     const checks = tableFor("branch").checks;
     expect(checks.map((c) => c.name)).toEqual(["branch_type_valid"]);
-    const query = dialect.sqlToQuery(checks[0].value);
+    const query = dialect.sqlToQuery(Arr.getUnsafe(checks, 0).value);
     expect(query.sql).toBe(`"child"."type" IN ($1, $2)`);
     expect(query.params).toEqual(["article", "note"]);
   });
 
   it("pins a leaf level to its own single type", () => {
-    const query = dialect.sqlToQuery(tableFor("leaf").checks[0].value);
+    const query = dialect.sqlToQuery(Arr.getUnsafe(tableFor("leaf").checks, 0).value);
     expect(query.sql).toBe(`"child"."type" IN ($1)`);
     expect(query.params).toEqual(["article"]);
   });
@@ -111,7 +117,7 @@ describe("discriminatorConstraintsFor", () => {
   it("emits CHECK (false) for a childless level rather than an empty IN list", () => {
     const checks = tableFor("marker").checks;
     expect(checks.map((c) => c.name)).toEqual(["marker_type_valid"]);
-    expect(dialect.sqlToQuery(checks[0].value).sql).toBe("false");
+    expect(dialect.sqlToQuery(Arr.getUnsafe(checks, 0).value).sql).toBe("false");
   });
 
   it("typeUnique takes a plain level name, for a root above the ontology", () => {
@@ -146,9 +152,9 @@ describe("discriminatorConstraintsFor", () => {
         custom.typeConstraints("branch", t, parent),
       ),
     );
-    expect(config.uniqueConstraints[0].name).toBe("uq_branch");
-    expect(config.foreignKeys[0].reference().name).toBe("fk_branch");
-    expect(config.checks[0].name).toBe("ck_branch");
+    expect(Arr.getUnsafe(config.uniqueConstraints, 0).name).toBe("uq_branch");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).reference().name).toBe("fk_branch");
+    expect(Arr.getUnsafe(config.checks, 0).name).toBe("ck_branch");
   });
 
   it("falls back to the default template for a name the options omit", () => {
@@ -161,9 +167,9 @@ describe("discriminatorConstraintsFor", () => {
         partial.typeConstraints("branch", t, parent),
       ),
     );
-    expect(config.uniqueConstraints[0].name).toBe("branch_id_type_unique");
-    expect(config.foreignKeys[0].reference().name).toBe("branch_id_type_fk");
-    expect(config.checks[0].name).toBe("ck_branch");
+    expect(Arr.getUnsafe(config.uniqueConstraints, 0).name).toBe("branch_id_type_unique");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).reference().name).toBe("branch_id_type_fk");
+    expect(Arr.getUnsafe(config.checks, 0).name).toBe("ck_branch");
   });
 
   it("typeParentFk declares no referential action unless asked for cascade", () => {
@@ -172,7 +178,7 @@ describe("discriminatorConstraintsFor", () => {
         toolkit.typeParentFk("branch", t, parent),
       ]),
     );
-    expect(config.foreignKeys[0].onUpdate).toBe("no action");
-    expect(config.foreignKeys[0].onDelete).toBe("no action");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).onUpdate).toBe("no action");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).onDelete).toBe("no action");
   });
 });

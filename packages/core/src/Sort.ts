@@ -12,6 +12,7 @@ import { PgColumn } from "drizzle-orm/pg-core";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
+import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
@@ -276,9 +277,12 @@ export const resolveSortOrder = (
         // A repeated field keeps its first occurrence: the later key is dead
         // SQL, and it must not set the tiebreak's direction either.
         const effective = Arr.dedupeWith(sort, sameField);
-        // Every field was checked as an own key of `sortable` above.
-        const terms = Arr.map(effective, ({ field, direction }) =>
-          directed(sortable[field], direction),
+        // Every field was checked as an own key of `sortable` above, so no
+        // lookup comes back empty.
+        const terms = Arr.getSomes(
+          Arr.map(effective, ({ field, direction }) =>
+            Option.map(R.get(sortable, field), (term) => directed(term, direction)),
+          ),
         );
         // A caller who sorted by `id` has already asked for a total order; a
         // second `id` term would be redundant SQL.

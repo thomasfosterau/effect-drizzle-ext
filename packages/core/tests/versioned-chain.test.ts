@@ -7,10 +7,12 @@
  * @module tests/versioned-chain
  */
 
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { assert, describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type { InferSelectModel } from "drizzle-orm";
 import { getTableConfig, getViewConfig, PgDialect, type PgTable } from "drizzle-orm/pg-core";
 import * as Arr from "effect/Array";
+import * as R from "effect/Record";
+import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
 import * as Order from "effect/Order";
 import {
@@ -30,6 +32,10 @@ import {
   type VersionSnapshot,
   versionTimestamps,
 } from "../src/VersionedChain.ts";
+
+/** A key the fixture itself declares, so absence means the fixture is wrong. */
+const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+  Option.getOrElse(R.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
 
 const app = pgSchema("app");
 
@@ -131,7 +137,7 @@ describe("makeSubtypeTables", () => {
       versionDefault: 0n,
       columns: { label: text("label") },
       discriminator: { parent: { id: entity.id, type: entity.type }, refinable: true },
-      extraConstraints: (t) => [unique("gadget_version_label_unique").on(t.label)],
+      extraConstraints: (t) => [unique("gadget_version_label_unique").on(declared(t, "label"))],
     });
     const stableCfg = getTableConfig(stable);
     const versionCfg = getTableConfig(version);
@@ -205,7 +211,7 @@ describe("makeSubtypeTables", () => {
       columns: {},
       discriminator: { parent: { id: entity.id, type: entity.type } },
       stableColumns: { serial: text("serial").notNull() },
-      stableConstraints: (t) => [unique("cog_serial_unique").on(t.serial)],
+      stableConstraints: (t) => [unique("cog_serial_unique").on(declared(t, "serial"))],
     });
     const stableCfg = getTableConfig(stable);
     expect(stableCfg.columns.map((c) => c.name)).toEqual(["id", "type", "serial"]);
@@ -230,7 +236,7 @@ describe("makeSubtypeTables", () => {
       parentVersion: entityVersion,
       columns: {},
       stableColumns: { serial: text("serial") },
-      stableConstraints: (t) => [unique("pin_serial_unique").on(t.serial)],
+      stableConstraints: (t) => [unique("pin_serial_unique").on(declared(t, "serial"))],
     });
     expect(getTableConfig(stable).uniqueConstraints.map((u) => u.getName())).toEqual([
       "pin_serial_unique",
