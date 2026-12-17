@@ -33,19 +33,20 @@ const notes = pgTable(
 const dialect = new PgDialect();
 
 describe("makeJsonPathArray", () => {
-  it("emits the generated column and its GIN index", async () => {
-    const statements = await generateMigration(
-      await generateDrizzleJson({}),
-      await generateDrizzleJson({ notes }),
-    );
-    const ddl = statements.join("\n");
-    expect(ddl).toContain(
-      `"refs" jsonb GENERATED ALWAYS AS (coalesce(jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference" && @.label != "it''s").attrs'::jsonpath), '[]'::jsonb)) STORED NOT NULL`,
-    );
-    expect(ddl).toContain(
-      `CREATE INDEX "notes_refs_idx" ON "notes" USING gin ("refs" jsonb_path_ops);`,
-    );
-  });
+  it.effect("emits the generated column and its GIN index", () =>
+    Effect.gen(function* () {
+      const before = yield* Effect.promise(() => generateDrizzleJson({}));
+      const after = yield* Effect.promise(() => generateDrizzleJson({ notes }));
+      const statements = yield* Effect.promise(() => generateMigration(before, after));
+      const ddl = statements.join("\n");
+      expect(ddl).toContain(
+        `"refs" jsonb GENERATED ALWAYS AS (coalesce(jsonb_path_query_array("notes"."body", 'strict $.** ? (@.type == "reference" && @.label != "it''s").attrs'::jsonpath), '[]'::jsonb)) STORED NOT NULL`,
+      );
+      expect(ddl).toContain(
+        `CREATE INDEX "notes_refs_idx" ON "notes" USING gin ("refs" jsonb_path_ops);`,
+      );
+    }),
+  );
 
   it.effect("binds the encoded element as a one-element jsonb array", () =>
     Effect.gen(function* () {

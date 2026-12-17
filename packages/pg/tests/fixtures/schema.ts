@@ -32,9 +32,22 @@ import {
   type ExtraConfigColumn,
 } from "drizzle-orm/pg-core";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { outboxColumns, outboxConstraints } from "../../src/Outbox.ts";
+
+/** The fixture reads a key it never declared. */
+class MissingFixtureKey extends Schema.TaggedError<MissingFixtureKey>()("MissingFixtureKey", {
+  key: Schema.String,
+}) {}
+
+/** A key the fixture itself declares, so absence means the fixture is wrong. */
+const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+  Option.getOrElse(R.get(record, key), () => {
+    throw new MissingFixtureKey({ key });
+  });
 
 export const fixture = pgSchema("fixture");
 
@@ -262,7 +275,9 @@ export const ontologyViews = makeTreeViews(ontologyTree, ontologyTables, {
   schema: ontology,
   branches: {
     work: true,
-    collection: { project: (_leaf, columns) => ({ label: columns.label }) },
+    collection: {
+      project: (_leaf, columns) => ({ label: declared(columns, "label") }),
+    },
     series: true,
     realm: true,
     artefact: true,

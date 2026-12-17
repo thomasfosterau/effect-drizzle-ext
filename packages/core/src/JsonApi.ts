@@ -104,7 +104,10 @@ export const resourceColumnBounds = (resource: AnyResource): Record<string, Colu
   const fields: Schema.Struct.Fields = Resource.attributes(resource);
   return R.getSomes(
     R.map(resourceColumns(resource), (column, name) =>
-      Option.map(numericBounds(fields[name]), (bounds): ColumnBounds => ({ column, ...bounds })),
+      Option.map(Option.flatMap(R.get(fields, name), numericBounds), (bounds): ColumnBounds => ({
+        column,
+        ...bounds,
+      })),
     ),
   );
 };

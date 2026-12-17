@@ -64,11 +64,11 @@ describe("deriveColumnsWith.fromFields", () => {
   it("applies notNull and default from the annotation", () => {
     const derived = deriveColumnsWith(builders).fromFields(widgetFields);
     const byName = R.fromEntries(columnsOf(derived).map((c) => [c.name, c]));
-    expect(byName.name.notNull).toBe(true);
-    expect(byName.size.notNull).toBe(false);
-    expect(byName.size.hasDefault).toBe(true);
-    expect(byName.size.default).toBe(7);
-    expect(byName.active.notNull).toBe(false);
+    expect(byName.name?.notNull).toBe(true);
+    expect(byName.size?.notNull).toBe(false);
+    expect(byName.size?.hasDefault).toBe(true);
+    expect(byName.size?.default).toBe(7);
+    expect(byName.active?.notNull).toBe(false);
   });
 
   it("types a defaulted column as optional on $inferInsert", () => {
@@ -123,7 +123,7 @@ describe("deriveColumnsWith.fromFields", () => {
     expect(columnsOf(derive.fromFields(fkFields)).map((c) => c.name)).toContain("owner_id");
     const config = getTableConfig(pgTable("gadget", derive.fromFields(fkFields)));
     expect(config.foreignKeys.length).toBe(1);
-    expect(config.foreignKeys[0].onDelete).toBe("cascade");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
   });
 
   it("throws a DerivationError when a column names a kind the registry has no builder for", () => {
@@ -162,7 +162,7 @@ describe("deriveColumnsWith.fromMeta", () => {
     });
     const columns = columnsOf(derived);
     expect(columns.map((c) => c.name)).toEqual(["title"]);
-    expect(columns[0].notNull).toBe(true);
+    expect(Arr.getUnsafe(columns, 0).notNull).toBe(true);
   });
 
   it("shares the failure modes with fromFields", () => {
@@ -245,13 +245,37 @@ describe("deriveFieldCheckConstraints", () => {
 
   it("inlines the bound numbers rather than binding them as parameters", () => {
     const dialect = new PgDialect();
-    expect(dialect.sqlToQuery(checksOf()[1].value).params).toEqual([]);
+    expect(dialect.sqlToQuery(Arr.getUnsafe(checksOf(), 1).value).params).toEqual([]);
   });
 
   it("throws a DerivationError when a bounded attribute has no column on the table", () => {
     const constraints = deriveFieldCheckConstraints(boundedFields, "bounded_widget");
     expect(() => constraints({})).toThrow(/no column for it/);
     expect(() => constraints({})).toThrow(DerivationError);
+  });
+});
+
+describe("deriveFieldCheckConstraints over Schema.OptionFromNullOr", () => {
+  const value = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }));
+  const meta = { column: "rating", pg: "integer", notNull: false } as const;
+
+  /** The rendered CHECKs of a one-column table whose attribute is `schema`. */
+  const rendered = (schema: Schema.Top) => {
+    const fields = { rating: dbColumn(schema, meta) };
+    const table = pgTable(
+      "rated",
+      deriveColumnsWith(builders).fromFields(fields),
+      deriveFieldCheckConstraints(fields, "rated"),
+    );
+    const dialect = new PgDialect();
+    return getTableConfig(table).checks.map((c) => [c.name, dialect.sqlToQuery(c.value).sql]);
+  };
+
+  it("derives the CHECK the NullOr spelling derives, so switching needs no migration", () => {
+    expect(rendered(Schema.OptionFromNullOr(value))).toEqual(rendered(Schema.NullOr(value)));
+    expect(rendered(Schema.OptionFromNullOr(value))).toEqual([
+      ["rated_rating_range", '"rated"."rating" IS NULL OR "rated"."rating" BETWEEN 1 AND 5'],
+    ]);
   });
 });
 
@@ -314,7 +338,54 @@ describe("deriveCheckConstraintsFrom", () => {
     );
     const checks = getTableConfig(table).checks;
     expect(checks.map((c) => c.name)).toEqual(["gauge_reading_min"]);
-    expect(new PgDialect().sqlToQuery(checks[0].value).sql).toBe('"gauge"."reading" > 5');
+    expect(new PgDialect().sqlToQuery(Arr.getUnsafe(checks, 0).value).sql).toBe(
+      '"gauge"."reading" > 5',
+    );
+  });
+});
+
+describe("deriveCheckConstraintsFrom over overlapping bounds", () => {
+  it("renders the intersection, never BETWEEN past an exclusive bound", () => {
+    const fields = {
+      score: dbColumn(
+        Schema.Finite.check(
+          Schema.isGreaterThan(0),
+          Schema.isLessThanOrEqualTo(10),
+          Schema.isGreaterThanOrEqualTo(-5),
+        ),
+        { column: "score", pg: "integer", notNull: true },
+      ),
+    };
+    const table = pgTable(
+      "overlap",
+      deriveColumnsWith(builders).fromFields(fields),
+      deriveFieldCheckConstraints(fields, "overlap"),
+    );
+    const checks = getTableConfig(table).checks;
+    expect(checks.map((c) => [c.name, new PgDialect().sqlToQuery(c.value).sql])).toEqual([
+      ["overlap_score_range", '"overlap"."score" > 0 AND "overlap"."score" <= 10'],
+    ]);
+  });
+
+  it("narrows hand-written bounds that hold both forms on one side", () => {
+    const table = pgTable(
+      "gauge",
+      { reading: integer("reading").notNull() },
+      deriveCheckConstraintsFrom(
+        {
+          reading: {
+            column: { column: "reading", pg: "integer", notNull: true },
+            minimum: 5,
+            exclusiveMinimum: 0,
+            maximum: 9,
+          },
+        },
+        "gauge",
+      ),
+    );
+    expect(
+      new PgDialect().sqlToQuery(Arr.getUnsafe(getTableConfig(table).checks, 0).value).sql,
+    ).toBe('"gauge"."reading" BETWEEN 5 AND 9');
   });
 });
 

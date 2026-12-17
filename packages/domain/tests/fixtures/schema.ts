@@ -18,16 +18,21 @@ import { documentColumns } from "@thomasfosterau/effect-drizzle-ext-pg/Documents
 import { OntologyTree } from "@thomasfosterau/effect-drizzle-ext-domain";
 import { outboxColumns, outboxConstraints } from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import { sql } from "drizzle-orm";
-import {
-  boolean,
-  check,
-  doublePrecision,
-  integer,
-  jsonb,
-  pgSchema,
-  text,
-} from "drizzle-orm/pg-core";
+import { check, integer, pgSchema, text } from "drizzle-orm/pg-core";
+import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+
+/** The fixture reads a key it never declared. */
+class MissingFixtureKey extends Schema.TaggedError<MissingFixtureKey>()("MissingFixtureKey", {
+  key: Schema.String,
+}) {}
+
+/** A key the fixture itself declares, so absence means the fixture is wrong. */
+const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+  Option.getOrElse(R.get(record, key), () => {
+    throw new MissingFixtureKey({ key });
+  });
 
 /** The fixture's own Postgres schema, exported so drizzle-kit creates it. */
 export const domain = pgSchema("domain");
@@ -100,126 +105,9 @@ export const workTables = makeTreeTables(workTree, {
 
 export const workNode = workTables.root.identity;
 export const workNodeVersion = workTables.root.version;
-export const work = workTables.levels.Work.stable;
-export const workVersion = workTables.levels.Work.version;
-export const book = workTables.levels.Book.stable;
-export const bookVersion = workTables.levels.Book.version;
-
-// ── The read conformance fixture, on its derived trees ──────────────────────
-
-/**
- * effect-domain's read conformance types (`Testing.readConformance`), stored:
- * the same names and fields, each `dbColumn`-annotated, an `Option` as a
- * nullable column, the address struct as `jsonb` and a many relationship as
- * `text[]`. The reads run over the kernel's own types; the storage is
- * matched by type name and field key.
- */
-export const reads = pgSchema("reads");
-
-export const ReadPerson = Type.make("Person", {
-  fields: {
-    name: dbColumn(Schema.String, { column: "name", pg: "text", notNull: true }),
-    nickname: dbColumn(Schema.OptionFromNullOr(Schema.String), {
-      column: "nickname",
-      pg: "text",
-      notNull: false,
-    }),
-    address: dbColumn(
-      Schema.Struct({ city: Schema.String, postcode: Schema.OptionFromNullOr(Schema.String) }),
-      { column: "address", pg: "jsonb", notNull: true },
-    ),
-  },
-});
-
-export const ReadWork = Type.make("Work", {
-  fields: {
-    title: dbColumn(Schema.String, { column: "title", pg: "text", notNull: true }),
-    rating: dbColumn(Schema.Finite, { column: "rating", pg: "double", notNull: true }),
-    author: dbColumn(Relationship.one("Person", { inverse: "works" }), {
-      column: "author",
-      pg: "text",
-      notNull: true,
-    }),
-    publishedAt: dbColumn(Schema.OptionFromNullOr(Schema.Finite), {
-      column: "published_at",
-      pg: "double",
-      notNull: false,
-    }),
-  },
-});
-
-export const ReadArticle = Type.make("Article", {
-  supertypes: [ReadWork],
-  fields: {
-    words: dbColumn(Schema.Finite, { column: "words", pg: "double", notNull: true }),
-    cites: dbColumn(Relationship.many("Work", { inverse: "citedBy" }), {
-      column: "cites",
-      pg: "textArray",
-      notNull: true,
-    }),
-  },
-});
-
-export const ReadNotice = Type.make("Notice", {
-  fields: {
-    headline: FieldRole.translatable(
-      dbColumn(Schema.String, { column: "headline", pg: "text", notNull: true }),
-    ),
-    pinned: dbColumn(Schema.Boolean, { column: "pinned", pg: "boolean", notNull: true }),
-  },
-});
-
-export const readPartition = Aggregate.partition(
-  Ontology.make([ReadPerson, ReadWork, ReadArticle, ReadNotice]),
-  { roots: [ReadPerson, ReadWork, ReadNotice] },
-);
-
-const readBuilders = {
-  text: (column: string) => text(column),
-  textArray: (column: string) => text(column).array(),
-  integer: (column: string) => integer(column),
-  double: (column: string) => doublePrecision(column),
-  boolean: (column: string) => boolean(column),
-  jsonb: (column: string) => jsonb(column),
-} satisfies ColumnBuilders<"text" | "textArray" | "integer" | "double" | "boolean" | "jsonb">;
-
-const storageOf = <const Root extends typeof ReadPerson | typeof ReadWork | typeof ReadNotice>(
-  root: Root,
-  identity: string,
-) => {
-  const tree = OntologyTree.make({ root, members: readPartition.members(root) });
-  const tables = makeTreeTables(tree, {
-    schema: reads,
-    builders: readBuilders,
-    root: { identity },
-  });
-  const views = makeTreeViews(tree, tables, { schema: reads });
-  return { tree, tables, views };
-};
-
-export const personStorage = storageOf(ReadPerson, "person_node");
-export const readWorkStorage = storageOf(ReadWork, "work_node");
-export const noticeStorage = storageOf(ReadNotice, "notice_node");
-
-// drizzle-kit creates what this module exports: each tree's tables and views.
-export const personNode = personStorage.tables.root.identity;
-export const personNodeVersion = personStorage.tables.root.version;
-export const person = personStorage.tables.levels.Person.stable;
-export const personVersion = personStorage.tables.levels.Person.version;
-export const personView = personStorage.views.leaves.Person;
-
-export const readWorkNode = readWorkStorage.tables.root.identity;
-export const readWorkNodeVersion = readWorkStorage.tables.root.version;
-export const readWork = readWorkStorage.tables.levels.Work.stable;
-export const readWorkVersion = readWorkStorage.tables.levels.Work.version;
-export const article = readWorkStorage.tables.levels.Article.stable;
-export const articleVersion = readWorkStorage.tables.levels.Article.version;
-export const readWorkView = readWorkStorage.views.leaves.Work;
-export const articleView = readWorkStorage.views.leaves.Article;
-
-export const noticeNode = noticeStorage.tables.root.identity;
-export const noticeNodeVersion = noticeStorage.tables.root.version;
-export const notice = noticeStorage.tables.levels.Notice.stable;
-export const noticeVersion = noticeStorage.tables.levels.Notice.version;
-export const noticeLocale = noticeStorage.tables.keyed.Notice;
-export const noticeView = noticeStorage.views.leaves.Notice;
+const workLevel = declared(workTables.levels, "Work");
+const bookLevel = declared(workTables.levels, "Book");
+export const work = workLevel.stable;
+export const workVersion = workLevel.version;
+export const book = bookLevel.stable;
+export const bookVersion = bookLevel.version;

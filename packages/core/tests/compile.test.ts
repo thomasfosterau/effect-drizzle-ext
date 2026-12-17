@@ -1,6 +1,15 @@
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import { getColumns, sql, type SQL } from "drizzle-orm";
-import { alias, integer, PgDialect, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  alias,
+  integer,
+  PgDialect,
+  pgTable,
+  pgView,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import * as DateTime from "effect/DateTime";
 import { pipe } from "effect/Function";
 import * as Option from "effect/Option";
@@ -171,7 +180,7 @@ describe("Compile.compile", () => {
     });
     expect(c.orderBy.map((term) => render(term).sql)).toEqual([
       '"post"."rank" desc nulls last',
-      '("post"."title")::text COLLATE "C" asc nulls first',
+      '("post"."title")::text COLLATE "C" asc',
     ]);
     expect(whereSql(c).sql).toBe(
       '((("post"."rank" < $1 or "post"."rank" is null)) or ("post"."rank" = $2 and ("post"."title")::text COLLATE "C" > $3))',
@@ -188,6 +197,51 @@ describe("Compile.compile", () => {
     });
     expect(whereSql(ascending).sql).toBe('(("post"."rank" is not null))');
     expect(whereSql(compiled(Query.make<Post>(), { after: {} })).sql).toBe("false");
+  });
+
+  it("sorts a key that can't be NULL without a NULLS clause", () => {
+    const query = Query.orderBy(f.desc("title"), f.asc("rank"))(Query.make<Post>());
+    expect(compiled(query).orderBy.map((term) => render(term).sql)).toEqual([
+      '("post"."title")::text COLLATE "C" desc',
+      '"post"."rank" asc nulls first',
+    ]);
+    expect(compiled(query, { notNull: ["rank"] }).orderBy.map((term) => render(term).sql)).toEqual([
+      '("post"."title")::text COLLATE "C" desc',
+      '"post"."rank" asc',
+    ]);
+  });
+
+  it("trusts no view column's notNull, which a left join can break", () => {
+    const view = pgView("post_view").as((qb) =>
+      qb.select({ id: post.id, title: post.title }).from(post),
+    );
+    const viewTarget: Compile.Target = { fields: getColumns(view) };
+    const query = Query.orderBy(f.asc("title"))(Query.make<Post>());
+    const orderOf = (options?: Compile.Options) =>
+      Result.match(Compile.compile(query, viewTarget, options), {
+        onFailure: (error) => expect.unreachable(error.message),
+        onSuccess: (c) => c.orderBy.map((term) => render(term).sql),
+      });
+    expect(orderOf()).toEqual(['("post_view"."title")::text COLLATE "C" asc nulls first']);
+    expect(orderOf({ notNull: ["title"] })).toEqual([
+      '("post_view"."title")::text COLLATE "C" asc',
+    ]);
+  });
+
+  it("leads a page with a bound on the first key an index can seek to", () => {
+    const ascending = compiled(Query.orderBy(f.asc("rank"))(Query.make<Post>()), {
+      tiebreak: ["title"],
+      after: { rank: Option.some(3), title: Option.some("m") },
+    });
+    expect(whereSql(ascending).sql).toBe(
+      '"post"."rank" >= $1 and (("post"."rank" > $2) or ("post"."rank" = $3 and ("post"."title")::text COLLATE "C" > $4))',
+    );
+    const descending = compiled(Query.orderBy(f.desc("title"))(Query.make<Post>()), {
+      after: { title: Option.some("m") },
+    });
+    expect(whereSql(descending).sql).toBe(
+      '("post"."title")::text COLLATE "C" <= $1 and (((("post"."title")::text COLLATE "C" < $2 or "post"."title" is null)))',
+    );
   });
 
   it("fails on what the target lacks", () => {

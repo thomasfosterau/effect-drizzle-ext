@@ -14,13 +14,13 @@ import { eq } from "drizzle-orm";
 import { text, uuid } from "drizzle-orm/pg-core";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { ChildProcess } from "effect/process";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
-import { afterAll, afterEach, assert, describe, expect, it, vi } from "vite-plus/test";
+import { it } from "@effect/vitest";
+import { afterEach, assert, describe, expect, vi } from "vite-plus/test";
 import { copyFixtureChain } from "./drizzle-release.ts";
 import * as fixtureSchema from "./fixtures/schema.ts";
 import {
@@ -44,14 +44,6 @@ const FIXTURE_MIGRATIONS = `${import.meta.dirname}/fixtures/migrations`;
 /** A one-migration chain in the pre-rc.5 full-snapshot format (version `"8"`). */
 const FIXTURE_V8_CHAIN = `${import.meta.dirname}/fixtures/v8-chain/migrations`;
 
-/** The suite's runtime: the Node file system, path and child-process services. */
-const runtime = ManagedRuntime.make(NodeServices.layer);
-afterAll(() => runtime.dispose());
-
-const run = <A, E>(
-  effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | ChildProcessSpawner>,
-): Promise<A> => runtime.runPromise(effect);
-
 const entry = (dir: string, id: string, ...prevIds: string[]): SnapshotEntry => ({
   dir,
   snapshot: { id, prevIds },
@@ -68,56 +60,58 @@ const fixtureChain = Effect.fn("fixtureChain")(function* () {
 });
 
 describe("checkMigrationDrift", () => {
-  it("passes on the committed fixture chain", async () => {
-    const report = await run(
-      Effect.scoped(
+  it.live("passes on the committed fixture chain", () =>
+    Effect.gen(function* () {
+      const report = yield* Effect.scoped(
         Effect.flatMap(fixtureChain(), (migrationsDir) =>
           checkMigrationDrift({ schema: fixtureSchema, migrationsDir }),
         ),
-      ),
-    );
-    expect(report).toEqual({ snapshots: 15, baseRef: Option.none() });
-  });
+      );
+      expect(report).toEqual({ snapshots: 15, baseRef: Option.none() });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  it("reads a full v8 snapshot as the latest state", async () => {
-    // The pre-rc.5 format: the widget migration's original snapshot, alone. The
-    // fixture schema has moved past it, so a correct read reports real drift,
-    // never a contract mismatch.
-    const error = await run(
-      Effect.flip(checkMigrationDrift({ schema: fixtureSchema, migrationsDir: FIXTURE_V8_CHAIN })),
-    );
-    expect(error).toBeInstanceOf(MigrationDriftError);
-    if (!(error instanceof MigrationDriftError)) throw error;
-    expect(error.issues.join("\n")).toMatch(/Schema drift detected/);
-    expect(error.issues.join("\n")).toMatch(
-      /ALTER TABLE "fixture"\."widget" ADD COLUMN "retired_at"/,
-    );
-    expect(error.issues.join("\n")).not.toMatch(/snapshot contract/);
-  });
+  it.live("reads a full v8 snapshot as the latest state", () =>
+    Effect.gen(function* () {
+      // The pre-rc.5 format: the widget migration's original snapshot, alone. The
+      // fixture schema has moved past it, so a correct read reports real drift,
+      // never a contract mismatch.
+      const error = yield* Effect.flip(
+        checkMigrationDrift({ schema: fixtureSchema, migrationsDir: FIXTURE_V8_CHAIN }),
+      );
+      expect(error).toBeInstanceOf(MigrationDriftError);
+      assert(Schema.is(MigrationDriftError)(error));
+      expect(error.issues.join("\n")).toMatch(/Schema drift detected/);
+      expect(error.issues.join("\n")).toMatch(
+        /ALTER TABLE "fixture"\."widget" ADD COLUMN "retired_at"/,
+      );
+      expect(error.issues.join("\n")).not.toMatch(/snapshot contract/);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  it("reports drift when the schema moved past the latest snapshot", async () => {
-    const drifted = {
-      ...fixtureSchema,
-      gadget: fixtureSchema.fixture.table("gadget", { id: uuid("id").primaryKey() }),
-    };
-    const error = await run(
-      Effect.scoped(
+  it.live("reports drift when the schema moved past the latest snapshot", () =>
+    Effect.gen(function* () {
+      const drifted = {
+        ...fixtureSchema,
+        gadget: fixtureSchema.fixture.table("gadget", { id: uuid("id").primaryKey() }),
+      };
+      const error = yield* Effect.scoped(
         Effect.flatMap(fixtureChain(), (migrationsDir) =>
           Effect.flip(checkMigrationDrift({ schema: drifted, migrationsDir })),
         ),
-      ),
-    );
-    expect(error).toBeInstanceOf(MigrationDriftError);
-    if (!(error instanceof MigrationDriftError)) throw error;
-    expect(error.issues).toHaveLength(1);
-    expect(error.issues[0]).toMatch(/Schema drift detected/);
-    expect(error.issues[0]).toMatch(/20261127054358_diamond-tree\/snapshot\.json/);
-    expect(error.issues[0]).toMatch(/CREATE TABLE "fixture"\."gadget"/);
-  });
+      );
+      expect(error).toBeInstanceOf(MigrationDriftError);
+      assert(Schema.is(MigrationDriftError)(error));
+      expect(error.issues).toHaveLength(1);
+      expect(error.issues[0]).toMatch(/Schema drift detected/);
+      expect(error.issues[0]).toMatch(/20261127054358_diamond-tree\/snapshot\.json/);
+      expect(error.issues[0]).toMatch(/CREATE TABLE "fixture"\."gadget"/);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  it("reports a fork instead of diffing an arbitrary head", async () => {
-    const error = await run(
-      Effect.scoped(
+  it.live("reports a fork instead of diffing an arbitrary head", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.scoped(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -141,13 +135,13 @@ describe("checkMigrationDrift", () => {
             checkMigrationDrift({ schema: fixtureSchema, migrationsDir: dir }),
           );
         }),
-      ),
-    );
-    expect(error).toBeInstanceOf(MigrationDriftError);
-    if (!(error instanceof MigrationDriftError)) throw error;
-    expect(error.issues.join("\n")).toMatch(/Expected exactly 1 head .* found 2/);
-    expect(error.issues.join("\n")).not.toMatch(/Schema drift detected/);
-  });
+      );
+      expect(error).toBeInstanceOf(MigrationDriftError);
+      assert(Schema.is(MigrationDriftError)(error));
+      expect(error.issues.join("\n")).toMatch(/Expected exactly 1 head .* found 2/);
+      expect(error.issues.join("\n")).not.toMatch(/Schema drift detected/);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
 
 // ── checkDagIntegrity ────────────────────────────────────────────────────
@@ -247,36 +241,34 @@ describe("resolveBaseRef", () => {
 
 /** A scratch repository holding the fixture chain on `trunk`, read back by `readBaseMigrations`. */
 const readScratchBase = () =>
-  run(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const spawner = yield* ChildProcessSpawner;
-        const repo = yield* fs.makeTempDirectoryScoped();
-        const git = (...args: string[]) =>
-          spawner.string(
-            ChildProcess.make(
-              "git",
-              ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
-              {
-                cwd: repo,
-                env: { GIT_DIR: undefined, GIT_INDEX_FILE: undefined, GIT_WORK_TREE: undefined },
-                extendEnv: true,
-              },
-            ),
-          );
-        yield* git("init", "--quiet", "--initial-branch=trunk");
-        yield* fs.copy(FIXTURE_MIGRATIONS, path.join(repo, "db", "migrations"));
-        yield* git("add", ".");
-        yield* git("commit", "--quiet", "-m", "base");
-        return yield* readBaseMigrations({
-          ref: "trunk",
-          migrationsPath: "db/migrations",
-          cwd: repo,
-        });
-      }),
-    ),
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner;
+      const repo = yield* fs.makeTempDirectoryScoped();
+      const git = (...args: string[]) =>
+        spawner.string(
+          ChildProcess.make(
+            "git",
+            ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
+            {
+              cwd: repo,
+              env: { GIT_DIR: undefined, GIT_INDEX_FILE: undefined, GIT_WORK_TREE: undefined },
+              extendEnv: true,
+            },
+          ),
+        );
+      yield* git("init", "--quiet", "--initial-branch=trunk");
+      yield* fs.copy(FIXTURE_MIGRATIONS, path.join(repo, "db", "migrations"));
+      yield* git("add", ".");
+      yield* git("commit", "--quiet", "-m", "base");
+      return yield* readBaseMigrations({
+        ref: "trunk",
+        migrationsPath: "db/migrations",
+        cwd: repo,
+      });
+    }),
   );
 
 describe("readBaseMigrations", () => {
@@ -284,70 +276,78 @@ describe("readBaseMigrations", () => {
     vi.unstubAllEnvs();
   });
 
-  it("reads the base's directories and latest snapshot out of git", async () => {
-    const base = await readScratchBase();
-    expect(base.dirs).toEqual([
-      "20260925111534_widget",
-      "20260925111541_widget-retired-at",
-      "20261105002649_ontology-tree",
-      "20261107070600_ontology-views",
-      "20261107072244_version-fk-cascade",
-      "20261107073635_keyed-pointer",
-      "20261112063057_person-wikidata-id",
-      "20261112160706_view-head-antijoin",
-      "20261112163910_collection-branch",
-      "20261112164138_branch-view-single-driver",
-      "20261112193408_branch-view-case-check",
-      "20261112222142_leaf-view-fenced-tail",
-      "20261120050207_outbox",
-      "20261120133109_refinable-party",
-      "20261127054358_diamond-tree",
-    ]);
-    expect(Option.map(base.head, (h) => h.snapshot.id)).toEqual(
-      Option.some("4e9204ea-3549-48b5-a21e-09f49bb0ce0d"),
-    );
-  });
+  it.live("reads the base's directories and latest snapshot out of git", () =>
+    Effect.gen(function* () {
+      const base = yield* readScratchBase();
+      expect(base.dirs).toEqual([
+        "20260925111534_widget",
+        "20260925111541_widget-retired-at",
+        "20261105002649_ontology-tree",
+        "20261107070600_ontology-views",
+        "20261107072244_version-fk-cascade",
+        "20261107073635_keyed-pointer",
+        "20261112063057_person-wikidata-id",
+        "20261112160706_view-head-antijoin",
+        "20261112163910_collection-branch",
+        "20261112164138_branch-view-single-driver",
+        "20261112193408_branch-view-case-check",
+        "20261112222142_leaf-view-fenced-tail",
+        "20261120050207_outbox",
+        "20261120133109_refinable-party",
+        "20261127054358_diamond-tree",
+      ]);
+      expect(Option.map(base.head, (h) => h.snapshot.id)).toEqual(
+        Option.some("4e9204ea-3549-48b5-a21e-09f49bb0ce0d"),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  it("reads the cwd's repository even when a git hook has exported GIT_DIR", async () => {
-    const unhooked = await readScratchBase();
-    vi.stubEnv("GIT_DIR", "/nonexistent");
-    vi.stubEnv("GIT_INDEX_FILE", "/nonexistent/index");
-    vi.stubEnv("GIT_WORK_TREE", "/nonexistent");
-    const base = await readScratchBase();
-    expect(base.dirs).toEqual(unhooked.dirs);
-    expect(Option.isSome(base.head)).toBe(true);
-  });
+  it.live("reads the cwd's repository even when a git hook has exported GIT_DIR", () =>
+    Effect.gen(function* () {
+      const unhooked = yield* readScratchBase();
+      vi.stubEnv("GIT_DIR", "/nonexistent");
+      vi.stubEnv("GIT_INDEX_FILE", "/nonexistent/index");
+      vi.stubEnv("GIT_WORK_TREE", "/nonexistent");
+      const base = yield* readScratchBase();
+      expect(base.dirs).toEqual(unhooked.dirs);
+      expect(Option.isSome(base.head)).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
 
 // ── checkViewDependencies ────────────────────────────────────────────────
 
 describe("checkViewDependencies", () => {
-  it("passes on the fixture schema's views: the widget view and the tree's twenty-three", async () => {
-    expect(await run(checkViewDependencies({ schema: fixtureSchema }))).toEqual({
-      viewCount: 24,
-    });
-  });
+  it.live("passes on the fixture schema's views: the widget view and the tree's twenty-three", () =>
+    Effect.gen(function* () {
+      expect(yield* checkViewDependencies({ schema: fixtureSchema })).toEqual({
+        viewCount: 24,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  it("fails on a view that selects from another view", async () => {
-    const { fixture, widget, widgetView } = fixtureSchema;
-    const layered = {
-      ...fixtureSchema,
-      label: fixture.table("label", { id: uuid("id").primaryKey(), text: text("text") }),
-      labelledView: fixture
-        .view("labelled_view")
-        .as((qb) =>
-          qb
-            .select({ id: widgetView.id, slug: widgetView.slug })
-            .from(widgetView)
-            .innerJoin(widget, eq(widget.id, widgetView.id)),
-        ),
-    };
-    const error = await run(Effect.flip(checkViewDependencies({ schema: layered })));
-    expect(error).toBeInstanceOf(ViewDependencyError);
-    if (!(error instanceof ViewDependencyError)) throw error;
-    expect(error.edges).toEqual([{ from: "fixture.labelled_view", to: "fixture.widget_view" }]);
-    expect(error.message).toMatch(/fixture\.labelled_view selects from fixture\.widget_view/);
-  });
+  it.live("fails on a view that selects from another view", () =>
+    Effect.gen(function* () {
+      const { fixture, widget, widgetView } = fixtureSchema;
+      const layered = {
+        ...fixtureSchema,
+        label: fixture.table("label", { id: uuid("id").primaryKey(), text: text("text") }),
+        labelledView: fixture
+          .view("labelled_view")
+          .as((qb) =>
+            qb
+              .select({ id: widgetView.id, slug: widgetView.slug })
+              .from(widgetView)
+              .innerJoin(widget, eq(widget.id, widgetView.id)),
+          ),
+      };
+      const error = yield* Effect.flip(checkViewDependencies({ schema: layered }));
+      expect(error).toBeInstanceOf(ViewDependencyError);
+      assert(Schema.is(ViewDependencyError)(error));
+      expect(error.edges).toEqual([{ from: "fixture.labelled_view", to: "fixture.widget_view" }]);
+      expect(error.message).toMatch(/fixture\.labelled_view selects from fixture\.widget_view/);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
 
 describe("view definition parsing", () => {

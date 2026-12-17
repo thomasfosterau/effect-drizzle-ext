@@ -12,13 +12,18 @@ import {
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Order from "effect/Order";
+import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { assert, describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { DerivationError, type ColumnBuilders } from "../src/Derive.ts";
 import { dbColumn, defineTree } from "../src/Annotation.ts";
 import { makeTreeTables, makeTreeViews } from "../src/VersionedChain.ts";
 import { bfoTree, frbrTree } from "./fixtures/trees.ts";
+
+/** A key the fixture itself declares, so absence means the fixture is wrong. */
+const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+  Option.getOrElse(R.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
 
 const builders = {
   text: (c: string) => text(c),
@@ -269,7 +274,7 @@ describe("makeTreeViews: branch views", () => {
           project: (leaf, columns) => ({
             note:
               leaf === "book"
-                ? columns.pages
+                ? declared(columns, "pages")
                 : sql`length(${columns.title})`.mapWith(Number).as("pages"),
           }),
         },
@@ -325,7 +330,11 @@ describe("makeTreeViews: branch views", () => {
   it("selects a column every leaf projects as itself bare, with no CASE", () => {
     const views = makeTreeViews(frbrTree, frbrTables, {
       schema,
-      branches: { work: { project: (_leaf, columns) => ({ heading: columns.url }) } },
+      branches: {
+        work: {
+          project: (_leaf, columns) => ({ heading: declared(columns, "url") }),
+        },
+      },
     });
     // The only CASE left is the fail-closed one in the WHERE.
     expect(sqlOf(views.branches.work)).toContain(

@@ -7,6 +7,7 @@
  * @module tests/references
  */
 
+import * as Arr from "effect/Array";
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import { getTableConfig, pgTable, text, uuid } from "drizzle-orm/pg-core";
@@ -80,8 +81,8 @@ describe("makeReferenceRegistry", () => {
     });
     const config = getTableConfig(pgTable("widget", columns));
     expect(config.foreignKeys.length).toBe(1);
-    const reference = config.foreignKeys[0].reference();
+    const reference = Arr.getUnsafe(config.foreignKeys, 0).reference();
     expect(reference.foreignColumns.map((c) => c.name)).toEqual(["id"]);
-    expect(config.foreignKeys[0].onDelete).toBe("cascade");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
   });
 });

@@ -7,10 +7,12 @@
  * @module tests/versioned-chain
  */
 
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { assert, describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type { InferSelectModel } from "drizzle-orm";
 import { getTableConfig, getViewConfig, PgDialect, type PgTable } from "drizzle-orm/pg-core";
 import * as Arr from "effect/Array";
+import * as R from "effect/Record";
+import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
 import * as Order from "effect/Order";
 import {
@@ -30,6 +32,10 @@ import {
   type VersionSnapshot,
   versionTimestamps,
 } from "../src/VersionedChain.ts";
+
+/** A key the fixture itself declares, so absence means the fixture is wrong. */
+const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+  Option.getOrElse(R.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
 
 const app = pgSchema("app");
 
@@ -131,7 +137,7 @@ describe("makeSubtypeTables", () => {
       versionDefault: 0n,
       columns: { label: text("label") },
       discriminator: { parent: { id: entity.id, type: entity.type }, refinable: true },
-      extraConstraints: (t) => [unique("gadget_version_label_unique").on(t.label)],
+      extraConstraints: (t) => [unique("gadget_version_label_unique").on(declared(t, "label"))],
     });
     const stableCfg = getTableConfig(stable);
     const versionCfg = getTableConfig(version);
@@ -205,7 +211,7 @@ describe("makeSubtypeTables", () => {
       columns: {},
       discriminator: { parent: { id: entity.id, type: entity.type } },
       stableColumns: { serial: text("serial").notNull() },
-      stableConstraints: (t) => [unique("cog_serial_unique").on(t.serial)],
+      stableConstraints: (t) => [unique("cog_serial_unique").on(declared(t, "serial"))],
     });
     const stableCfg = getTableConfig(stable);
     expect(stableCfg.columns.map((c) => c.name)).toEqual(["id", "type", "serial"]);
@@ -230,13 +236,27 @@ describe("makeSubtypeTables", () => {
       parentVersion: entityVersion,
       columns: {},
       stableColumns: { serial: text("serial") },
-      stableConstraints: (t) => [unique("pin_serial_unique").on(t.serial)],
+      stableConstraints: (t) => [unique("pin_serial_unique").on(declared(t, "serial"))],
     });
     expect(getTableConfig(stable).uniqueConstraints.map((u) => u.getName())).toEqual([
       "pin_serial_unique",
     ]);
   });
 });
+
+/** A view's defining query, rendered as Postgres SQL. */
+const rendered = (view: Parameters<typeof getViewConfig>[0]): string => {
+  const { query } = getViewConfig(view);
+  return query === undefined ? "" : new PgDialect().sqlToQuery(query).sql;
+};
+
+/** A view's joins in order, each as `<kind> <table>[ <alias>]`. */
+const joinsOf = (view: Parameters<typeof getViewConfig>[0]): ReadonlyArray<string> =>
+  Arr.map(
+    Array.from(rendered(view).matchAll(/(inner|left) join "app"\."(\w+)"( "\w+")?/g)),
+    ([, kind, table, alias]) =>
+      `${kind} ${table}${alias === undefined ? "" : alias.replaceAll('"', "")}`,
+  );
 
 describe("makeCurrentVersionView", () => {
   it("builds a current-version view merging the identity slug", () => {
@@ -252,9 +272,12 @@ describe("makeCurrentVersionView", () => {
       on: [entity],
       columns: { id: version.id, action: nodeVersion.action },
     });
-    expect(view).toBeDefined();
-    // the view carries a real Drizzle view symbol config
-    expect(Object.getOwnPropertySymbols(view).length).toBeGreaterThan(0);
+    expect(joinsOf(view)).toEqual([
+      "inner sprocket_version",
+      "inner entity_version",
+      "inner entity",
+      "inner node",
+    ]);
   });
 
   it("drives from the root version row with no newer version, not a grouped max", () => {
@@ -269,14 +292,13 @@ describe("makeCurrentVersionView", () => {
       through: [entityVersion],
       columns: { id: version.id, action: nodeVersion.action },
     });
-    const { query } = getViewConfig(view);
-    const rendered = query === undefined ? "" : new PgDialect().sqlToQuery(query).sql;
-    expect(rendered).toContain(`from "app"."node_version" inner join "app"."gear_version" on`);
-    expect(rendered).toContain(
+    const sql = rendered(view);
+    expect(sql).toContain(`from "app"."node_version" inner join "app"."gear_version" on`);
+    expect(sql).toContain(
       `where not exists (select 1 from "app"."node_version" "newer" where (("newer"."node_id" = "app"."node_version"."node_id") and ("newer"."version" > "app"."node_version"."version")))`,
     );
-    expect(rendered).not.toContain("max(");
-    expect(rendered).not.toContain("group by");
+    expect(sql).not.toContain("max(");
+    expect(sql).not.toContain("group by");
   });
 
   it("builds a view LEFT JOINing an optional fact table", () => {
@@ -293,8 +315,14 @@ describe("makeCurrentVersionView", () => {
       on: [entity],
       columns: { id: version.id, action: nodeVersion.action, note: factVersion.note },
     });
-    expect(view).toBeDefined();
-    expect(Object.getOwnPropertySymbols(view).length).toBeGreaterThan(0);
+    expect(joinsOf(view)).toEqual([
+      "inner sprocket2_version",
+      "inner entity_version",
+      "left fact_version",
+      "inner entity",
+      "inner node",
+    ]);
+    expect(rendered(view)).toContain(`"app"."fact_version"."note"`);
   });
 
   it("builds a view with no through / on joins", () => {
@@ -308,7 +336,7 @@ describe("makeCurrentVersionView", () => {
       leaf: version,
       columns: { id: version.id, action: nodeVersion.action, timestamp: nodeVersion.timestamp },
     });
-    expect(view).toBeDefined();
+    expect(joinsOf(view)).toEqual(["inner cog_version", "inner node"]);
   });
 
   // A function `merge` additionally joins a `version = 0` alias of
@@ -334,8 +362,14 @@ describe("makeCurrentVersionView", () => {
       on: [entity],
       columns: { id: version.id, action: nodeVersion.action },
     });
-    expect(view).toBeDefined();
-    expect(Object.getOwnPropertySymbols(view).length).toBeGreaterThan(0);
+    expect(joinsOf(view)).toEqual([
+      "inner widget2_version",
+      "inner entity_version",
+      "inner entity",
+      "inner node",
+      "inner node_version version_zero",
+    ]);
+    expect(rendered(view)).toContain(`("version_zero"."version" = 0)`);
   });
 
   it("refuses a column that merge would shadow", () => {

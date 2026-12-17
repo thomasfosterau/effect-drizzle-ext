@@ -7,12 +7,16 @@
  * @module packages/pg/tests/integration/database-url
  */
 
+import * as PgClient from "@effect/sql-pg/PgClient";
 import { layer } from "@effect/vitest";
 import type { AnyRelations } from "drizzle-orm/relations";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Redacted from "effect/Redacted";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import type { PgDatabase } from "../../src/PgDatabase.ts";
 import { testDatabaseLayer } from "../../src/Testing.ts";
@@ -68,3 +72,38 @@ export const separateDatabase = <Relations extends AnyRelations, Key extends str
       yield* Effect.scope,
     );
   });
+
+/** No other backend waited on a lock within {@link awaitLockWaiter}'s deadline. */
+class NoLockWaiter extends Schema.TaggedError<NoLockWaiter>()("NoLockWaiter", {
+  message: Schema.String,
+}) {}
+
+/**
+ * Resolves once another backend on the provisioned database waits on a lock,
+ * polling from a connection of its own. A race spec awaits it before letting
+ * the first writer commit, so the second writer is known to be blocked rather
+ * than given a fixed time to get there.
+ */
+export const awaitLockWaiter: Effect.Effect<void, NoLockWaiter | SqlError> = Effect.gen(
+  function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const waiting = sql<{ readonly n: number }>`
+      SELECT count(*)::int AS n FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`.pipe(
+      Effect.flatMap((rows) =>
+        (rows[0]?.n ?? 0) > 0
+          ? Effect.void
+          : Effect.fail(new NoLockWaiter({ message: "no backend is waiting on a lock" })),
+      ),
+    );
+    yield* Effect.retry(waiting, {
+      while: Schema.is(NoLockWaiter),
+      schedule: Schedule.spaced("5 millis"),
+      times: 2_000,
+    });
+  },
+).pipe(
+  Effect.provide(
+    Layer.unwrap(Effect.map(testDatabaseUrl, (url) => PgClient.layer({ url, maxConnections: 1 }))),
+  ),
+);

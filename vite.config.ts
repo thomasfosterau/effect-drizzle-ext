@@ -39,13 +39,15 @@ export default defineConfig({
     },
     rules: {
       "eslint/no-unused-vars": [
-        "warn",
+        "error",
         {
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
         },
       ],
-      "eslint/prefer-const": "warn",
+      "eslint/prefer-const": "error",
+      // With `noUncheckedIndexedAccess`, a read that may miss is handled, not asserted away.
+      "typescript/no-non-null-assertion": "error",
       // `_tag` is the discriminant of every Effect tagged union and error
       // class (and of Drizzle's `_` type carrier); reading it is the point.
       "eslint/no-underscore-dangle": ["error", { allow: ["_tag"] }],
@@ -221,6 +223,27 @@ export default defineConfig({
           "effect/use-path-service": "off",
         },
       },
+      // A spec is an entry point: it provides its own layers where it runs,
+      // and a promise it awaits that rejects is a failing spec, which a defect
+      // reports as well as a typed error would.
+      {
+        files: ["**/tests/**"],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+          "effect/effect-promise-vs-trypromise": "off",
+        },
+      },
+      // Vitest's global setup is the integration run's own boundary: it has to
+      // hand Vitest a promise.
+      {
+        files: [
+          "packages/pg/tests/integration/global-setup.ts",
+          "packages/domain/tests/integration/global-setup.ts",
+        ],
+        rules: {
+          "effect/effect-run-in-body": "off",
+        },
+      },
       // The integration specs' raw `sql<…>` rows are typed by the statement's
       // type argument, but the driver hands back what Postgres sends (a
       // `count(*)` is a string), so the `Number(…)` the rule calls redundant
@@ -305,7 +328,8 @@ export default defineConfig({
         command: [
           "vp check",
           "vp run --concurrency-limit 2 check",
-          "vp run -r test:unit",
+          // Each package's suite under its own coverage thresholds.
+          "vp run -r test:coverage",
           "vp run test:integration",
           "vp run -r build",
           "vp run docgen",
@@ -341,7 +365,8 @@ export default defineConfig({
         cache: false,
       },
       // Every unit suite under one Istanbul map, which `fallow audit` reads
-      // (see vitest.coverage.config.ts).
+      // (see vitest.coverage.config.ts). Measures only: the thresholds are
+      // each package's own, enforced by `vp run -r test:coverage` in `ci`.
       "test:coverage": {
         command: "vp test run --config vitest.coverage.config.ts --coverage",
         cache: false,
@@ -360,7 +385,7 @@ export default defineConfig({
       // Testcontainers one (packages/pg/tests/integration/global-setup.ts).
       // One connection per fork, so one fork.
       "test:integration": {
-        command: "VITEST_MAX_WORKERS=1 vp test run --retry=1 --no-isolate",
+        command: "VITEST_MAX_WORKERS=1 vp test run --no-isolate",
         cache: false,
       },
       fallow: {
@@ -419,6 +444,8 @@ export default defineConfig({
       "packages/pg/tests/integration/global-setup.ts",
       "packages/domain/tests/integration/global-setup.ts",
     ],
+    // Evaluated by Vite in bare Node, before any Effect runtime exists.
+    // @effect-diagnostics-next-line processEnv:off
     maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 2),
   },
 });

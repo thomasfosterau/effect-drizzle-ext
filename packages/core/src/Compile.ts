@@ -7,7 +7,17 @@
  * @module Compile
  */
 
-import { Column, getTableAsAliasSQL, is, SQL, sql, Table, type View } from "drizzle-orm";
+import {
+  Column,
+  getColumnTable,
+  getTableAsAliasSQL,
+  is,
+  isTableAlias,
+  SQL,
+  sql,
+  Table,
+  type View,
+} from "drizzle-orm";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -127,6 +137,15 @@ export interface Options {
    * `Date` and leaves the rest to the column's own encoding.
    */
   readonly encode?: (value: Value) => Bound;
+  /**
+   * Field paths the caller guarantees never read `NULL`, such as a view's key.
+   * A base table's own `NOT NULL` columns count already; a view's or a table
+   * alias's don't, since a left join can null a column its table declares
+   * `NOT NULL`. A key
+   * that is never `NULL` sorts without a `NULLS` clause, so a plain index
+   * serves it.
+   */
+  readonly notNull?: ReadonlyArray<string>;
 }
 
 const defaultEncode = (value: Value): Bound =>
@@ -320,24 +339,66 @@ const filterSql = (
   });
 };
 
-/** One key of the order: an operand and its direction. */
+/** One key of the order: an operand, its direction, and whether it can read `NULL`. */
 interface Key {
   readonly path: string;
   readonly operand: Operand;
   readonly direction: "asc" | "desc";
+  readonly nullable: boolean;
 }
 
-/** `None` sorts first ascending, as in `Query.run`, and so last descending. */
+/**
+ * Whether an operand is a base table's own `NOT NULL` column. A view's column
+ * reports its source table's `notNull` even when a left join nulls it, and
+ * reads as a column of an aliased table, so an alias's columns don't count.
+ */
+const isNotNullTableColumn = (operand: Operand): boolean =>
+  is(operand.expression, Column) &&
+  operand.expression.notNull &&
+  !isTableAlias(getColumnTable(operand.expression));
+
+/**
+ * `None` sorts first ascending, as in `Query.run`, and so last descending. A
+ * key that can't be `NULL` takes no `NULLS` clause, which a default index
+ * (`NULLS LAST`, scanned backward for `DESC`) can then serve.
+ */
 const orderSql = (key: Key): SQL =>
-  key.direction === "asc"
-    ? sql`${orderForm(key.operand)} asc nulls first`
-    : sql`${orderForm(key.operand)} desc nulls last`;
+  key.nullable
+    ? key.direction === "asc"
+      ? sql`${orderForm(key.operand)} asc nulls first`
+      : sql`${orderForm(key.operand)} desc nulls last`
+    : sql`${orderForm(key.operand)} ${sql.raw(key.direction)}`;
+
+/**
+ * A bound the first key implies, ANDed ahead of the disjunction so an index
+ * on that key can start the scan at the cursor: ascending, every row after a
+ * value is at or past it (`NULL`s precede it); descending, at or before it,
+ * when no `NULL` can follow it.
+ */
+const leadingBound = (key: Key, after: Cursor, encode: Encode): Option.Option<SQL> =>
+  Option.flatMap(Option.flatten(R.get(after, key.path)), (value) =>
+    key.direction === "asc"
+      ? Option.some(compareSql(key.operand, "gte", value, encode))
+      : key.nullable
+        ? Option.none()
+        : Option.some(compareSql(key.operand, "lte", value, encode)),
+  );
 
 /**
  * The rows strictly after `after` in the order: for each key, the earlier
  * keys equal and this one past it, `NULL` (`None`) counting as least.
  */
-const afterSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL => {
+const afterSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL =>
+  Option.match(
+    Option.flatMap(Arr.head(keys), (first) => leadingBound(first, after, encode)),
+    {
+      onNone: () => keysetSql(keys, after, encode),
+      onSome: (bound) => sql`${bound} and ${keysetSql(keys, after, encode)}`,
+    },
+  );
+
+/** {@link afterSql}'s disjunction: each key past the cursor, the earlier ones equal to it. */
+const keysetSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL => {
   const valueOf = (key: Key) => Option.flatten(R.get(after, key.path));
   const equal = (key: Key): SQL =>
     Option.match(valueOf(key), {
@@ -416,6 +477,7 @@ export const compile = <A>(
   options: Options = {},
 ): Result.Result<Compiled, CompileError> => {
   const encode = options.encode ?? defaultEncode;
+  const notNull = options.notNull ?? [];
   const filter: Query.Expr = query.filter;
   const sorts = [
     ...Arr.map(query.sort, (sort) => ({ path: sort.field, direction: sort.direction })),
@@ -424,7 +486,11 @@ export const compile = <A>(
   return Result.gen(function* () {
     const keys = yield* Result.all(
       Arr.map(sorts, (sort) =>
-        Result.map(resolve(target, sort.path), (operand): Key => ({ ...sort, operand })),
+        Result.map(resolve(target, sort.path), (operand): Key => ({
+          ...sort,
+          operand,
+          nullable: !Arr.contains(notNull, sort.path) && !isNotNullTableColumn(operand),
+        })),
       ),
     );
     const own = P.isTagged(filter, "All")

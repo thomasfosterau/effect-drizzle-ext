@@ -5,6 +5,9 @@ The Effect ↔ Drizzle bridge: derive Drizzle tables from Effect Schema annotati
 > [!CAUTION]
 > Experimental and pre-1.0, largely written with Claude Code. The API may change between releases.
 
+> [!NOTE]
+> **Maintenance only.** effect-drizzle-ext gets fixes but no new features: new work happens in [effect-orm](https://github.com/thomasfosterau/effect-orm), which covers the versioned ontology, Schema-derived tables, error classification and the Postgres helpers without Drizzle. [Moving to effect-orm](docs/migrating-to-effect-orm.md) maps each module to its replacement.
+
 ## Install
 
 ```sh

@@ -28,10 +28,10 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { layer } from "@effect/vitest";
+import { describe, expect } from "vite-plus/test";
 import {
   InstanceRepository,
   Outbox,
@@ -105,18 +105,9 @@ const ports = Layer.mergeAll(
   Outbox.layer({ outbox: makeOutbox({ table: outbox, CurrentTransaction }), CurrentTransaction }),
 );
 
-const runtime = ManagedRuntime.make(Layer.provideMerge(ports, databaseLayer));
-const { runInTestTransaction } = makeTestTransaction(database);
-
-afterAll(() => runtime.dispose());
-
-const run = <A, E>(
-  effect: Effect.Effect<
-    A,
-    E,
-    Layer.Success<typeof ports> | "Database" | "Database/CurrentTransaction"
-  >,
-) => runInTestTransaction(runtime, effect);
+/** One pool and the ports for a block's specs; a live database runs on the live clock. */
+const integration = layer(Layer.provideMerge(ports, databaseLayer), { excludeTestServices: true });
+const { inTestTransaction } = makeTestTransaction(database);
 
 const ID = "00000000-0000-4000-8000-00000000a001";
 
@@ -138,107 +129,115 @@ const born = OpenStatement.make(
   OpenStatement.literal("1843", { datatype: "http://www.w3.org/2001/XMLSchema#gYear" }),
 );
 
-describe("InstanceRepository", () => {
-  it("creates an instance on its type's leaf and loads it back, an absent field absent", async () => {
-    await run(
-      Effect.gen(function* () {
-        expect(yield* load).toEqual(Option.none());
-        const executed = yield* execute(new Publish({ title: "Notes" }));
-        expect(executed.version).toBe(0n);
-        expect(yield* load).toEqual(
-          Option.some({
-            state: { type: "Work", fields: { title: "Notes" }, statements: [] },
-            version: 0n,
+integration((it) => {
+  describe("InstanceRepository", () => {
+    it.effect(
+      "creates an instance on its type's leaf and loads it back, an absent field absent",
+      () =>
+        inTestTransaction(
+          Effect.gen(function* () {
+            expect(yield* load).toEqual(Option.none());
+            const executed = yield* execute(new Publish({ title: "Notes" }));
+            expect(executed.version).toBe(0n);
+            expect(yield* load).toEqual(
+              Option.some({
+                state: { type: "Work", fields: { title: "Notes" }, statements: [] },
+                version: 0n,
+              }),
+            );
+            yield* execute(new Retitle({ title: "Notes on the Engine", subtitle: "Translated" }));
+            const retitled = yield* load;
+            expect(Option.map(retitled, ({ state, version }) => [state.fields, version])).toEqual(
+              Option.some([{ title: "Notes on the Engine", subtitle: "Translated" }, 1n]),
+            );
+            // Every column is written: a field the instance leaves out clears.
+            const repository = yield* Works.Repository;
+            yield* Transaction.atomically(
+              repository.save({
+                id: ID,
+                expected: Option.some(1n),
+                state: Type.of(Work, { title: "Notes" }),
+              }),
+            );
+            expect(Option.map(yield* load, ({ state }) => state.fields)).toEqual(
+              Option.some({ title: "Notes" }),
+            );
           }),
-        );
-        yield* execute(new Retitle({ title: "Notes on the Engine", subtitle: "Translated" }));
-        const retitled = yield* load;
-        expect(Option.map(retitled, ({ state, version }) => [state.fields, version])).toEqual(
-          Option.some([{ title: "Notes on the Engine", subtitle: "Translated" }, 1n]),
-        );
-        // Every column is written: a field the instance leaves out clears.
-        const repository = yield* Works.Repository;
-        yield* Transaction.atomically(
-          repository.save({
-            id: ID,
-            expected: Option.some(1n),
-            state: Type.of(Work, { title: "Notes" }),
+        ),
+    );
+
+    it.effect("keeps open statements as one document, versioned with the instance", () =>
+      inTestTransaction(
+        Effect.gen(function* () {
+          yield* execute(new Publish({ title: "Notes" }));
+          yield* execute(new Note({ statement: born }));
+          expect(Option.map(yield* load, ({ state }) => state.statements)).toEqual(
+            Option.some([born]),
+          );
+          yield* execute(new Retitle({ title: "Notes, again" }));
+          const tx = yield* CurrentTransaction;
+          const stored = yield* tx.execute<{ readonly count: string }>(
+            sql`SELECT count(*)::text AS count FROM domain.document`,
+          );
+          // The same statements at the next version reuse the stored document.
+          expect(stored.rows[0]?.count).toBe("1");
+        }),
+      ),
+    );
+
+    it.effect(
+      "refines an instance to a subtype in one chain move, keeping its id and history",
+      () =>
+        inTestTransaction(
+          Effect.gen(function* () {
+            yield* execute(new Publish({ title: "Notes" }));
+            yield* execute(new Note({ statement: born }));
+            const bound = yield* execute(new Bind({ pages: 66 }));
+            expect(bound.version).toBe(2n);
+            expect(yield* nodeType()).toBe("Book");
+            expect(yield* load).toEqual(
+              Option.some({
+                state: { type: "Book", fields: { title: "Notes", pages: 66 }, statements: [born] },
+                version: 2n,
+              }),
+            );
+            // An update after the move lands on the Book leaf.
+            yield* execute(new Retitle({ title: "Sketch of the Analytical Engine" }));
+            expect(Option.map(yield* load, ({ state }) => [state.type, state.fields])).toEqual(
+              Option.some(["Book", { title: "Sketch of the Analytical Engine", pages: 66 }]),
+            );
           }),
-        );
-        expect(Option.map(yield* load, ({ state }) => state.fields)).toEqual(
-          Option.some({ title: "Notes" }),
-        );
-      }),
+        ),
     );
-  });
 
-  it("keeps open statements as one document, versioned with the instance", async () => {
-    await run(
-      Effect.gen(function* () {
-        yield* execute(new Publish({ title: "Notes" }));
-        yield* execute(new Note({ statement: born }));
-        expect(Option.map(yield* load, ({ state }) => state.statements)).toEqual(
-          Option.some([born]),
-        );
-        yield* execute(new Retitle({ title: "Notes, again" }));
-        const tx = yield* CurrentTransaction;
-        const stored = yield* tx.execute<{ readonly count: string }>(
-          sql`SELECT count(*)::text AS count FROM domain.document`,
-        );
-        // The same statements at the next version reuse the stored document.
-        expect(stored.rows[0]?.count).toBe("1");
-      }),
-    );
-  });
-
-  it("refines an instance to a subtype in one chain move, keeping its id and history", async () => {
-    await run(
-      Effect.gen(function* () {
-        yield* execute(new Publish({ title: "Notes" }));
-        yield* execute(new Note({ statement: born }));
-        const bound = yield* execute(new Bind({ pages: 66 }));
-        expect(bound.version).toBe(2n);
-        expect(yield* nodeType()).toBe("Book");
-        expect(yield* load).toEqual(
-          Option.some({
-            state: { type: "Book", fields: { title: "Notes", pages: 66 }, statements: [born] },
-            version: 2n,
+    it.effect(
+      "fails VersionConflict for a stale head and maps a named constraint to the rejection",
+      () =>
+        inTestTransaction(
+          Effect.gen(function* () {
+            yield* execute(new Publish({ title: "Notes" }));
+            const repository = yield* Works.Repository;
+            const stale = yield* Effect.exit(
+              Transaction.atomically(
+                repository.save({
+                  id: ID,
+                  expected: Option.some(5n),
+                  state: Type.of(Work, { title: "Late" }),
+                }),
+              ),
+            );
+            expect(Exit.findErrorOption(stale)).toMatchObject(
+              Option.some({ _tag: "VersionConflict", aggregate: "Work", id: ID }),
+            );
+            const taken = yield* Effect.exit(execute(new Publish({ title: "Again" })));
+            expect(Exit.findErrorOption(taken)).toMatchObject(
+              Option.some({ _tag: "AggregateAlreadyExists" }),
+            );
+            const short = yield* Effect.exit(execute(new Bind({ pages: 0 })));
+            expect(Exit.findErrorOption(short)).toMatchObject(Option.some({ _tag: "TooShort" }));
+            expect(yield* nodeType()).toBe("Work");
           }),
-        );
-        // An update after the move lands on the Book leaf.
-        yield* execute(new Retitle({ title: "Sketch of the Analytical Engine" }));
-        expect(Option.map(yield* load, ({ state }) => [state.type, state.fields])).toEqual(
-          Option.some(["Book", { title: "Sketch of the Analytical Engine", pages: 66 }]),
-        );
-      }),
-    );
-  });
-
-  it("fails VersionConflict for a stale head and maps a named constraint to the rejection", async () => {
-    await run(
-      Effect.gen(function* () {
-        yield* execute(new Publish({ title: "Notes" }));
-        const repository = yield* Works.Repository;
-        const stale = yield* Effect.exit(
-          Transaction.atomically(
-            repository.save({
-              id: ID,
-              expected: Option.some(5n),
-              state: Type.of(Work, { title: "Late" }),
-            }),
-          ),
-        );
-        expect(Exit.findErrorOption(stale)).toMatchObject(
-          Option.some({ _tag: "VersionConflict", aggregate: "Work", id: ID }),
-        );
-        const taken = yield* Effect.exit(execute(new Publish({ title: "Again" })));
-        expect(Exit.findErrorOption(taken)).toMatchObject(
-          Option.some({ _tag: "AggregateAlreadyExists" }),
-        );
-        const short = yield* Effect.exit(execute(new Bind({ pages: 0 })));
-        expect(Exit.findErrorOption(short)).toMatchObject(Option.some({ _tag: "TooShort" }));
-        expect(yield* nodeType()).toBe("Work");
-      }),
+        ),
     );
   });
 });

@@ -36,7 +36,7 @@
 
 ## Before pushing
 
-Run `vp run ci`, or one at a time: `vp check`, `vp run check`, `vp run -r test:unit`, `vp run test:integration` (PostgreSQL or Docker), `vp run -r build`, `vp run docgen`, `pnpm audit --audit-level high` (network). Say in the PR body which couldn't run.
+Run `vp run ci`, or one at a time: `vp check`, `vp run check`, `vp run -r test:coverage`, `vp run test:integration` (PostgreSQL or Docker), `vp run -r build`, `vp run docgen`, `pnpm audit --audit-level high` (network). Say in the PR body which couldn't run.
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and builds) on `latest`, against a PostgreSQL service container, with no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 

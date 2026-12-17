@@ -19,11 +19,10 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import { assert, describe, expect } from "vite-plus/test";
 import { makeVersionChain, MAX_HISTORY_LIMIT } from "../../src/Chain.ts";
-import { integrationLayer, separateDatabase } from "./database-url.ts";
+import { awaitLockWaiter, integrationLayer, separateDatabase } from "./database-url.ts";
 import { makePgDatabase } from "../../src/PgDatabase.ts";
 import { makeTestTransaction } from "../../src/Testing.ts";
 import {
@@ -523,8 +522,8 @@ integrationLayer(database)((it) => {
             }),
           ).pipe(Effect.exit, Effect.provideContext(second)),
         );
-        // Give the second writer time to reach its blocked insert.
-        yield* Effect.sleep(Duration.millis(200));
+        // Commit the first only once the second is blocked on its insert.
+        yield* awaitLockWaiter;
         yield* Deferred.succeed(release, undefined);
         expect(yield* Fiber.join(winner)).toEqual({ id: RACED, version: 1n });
         const lost = yield* Fiber.join(loser);

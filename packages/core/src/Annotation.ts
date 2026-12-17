@@ -16,6 +16,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import type * as SchemaRepresentation from "effect/SchemaRepresentation";
+import { intersectBounds } from "./internal/bounds.ts";
 import { DerivationError } from "./internal/derivationError.ts";
 import { buildTree, type CheckedTreeSpec, type Tree } from "./internal/tree.ts";
 
@@ -378,12 +379,18 @@ const checkFragment = (check: SchemaAST.Check<never>): Option.Option<JsonSchema.
         ),
       );
 
-/** Merge a fragment's numeric bound keys over `bounds` (the later check wins a key). */
+/**
+ * Tighten `bounds` by a fragment's numeric bound keys: the stricter bound wins
+ * each side, so the result is the intersection every check enforces.
+ */
 const mergeBounds = (fragment: JsonSchema.JsonSchema, bounds: NumericBounds): NumericBounds =>
-  Arr.reduce(BOUND_KEYS, bounds, (acc, key) => {
-    const value = fragment[key];
-    return P.isNumber(value) ? { ...acc, [key]: value } : acc;
-  });
+  intersectBounds(
+    bounds,
+    R.filter(
+      R.fromEntries(Arr.map(BOUND_KEYS, (key) => [key, fragment[key]] as const)),
+      P.isNumber,
+    ),
+  );
 
 /**
  * Merge the numeric-bound fragments of a check list over `bounds`.
@@ -414,9 +421,11 @@ const collectCheckBounds = (
 /**
  * Recover the {@link NumericBounds} a single attribute schema declares, or
  * `Option.none()` when it declares none. Reads the schema's own checks plus the
- * checks of each union member — the `Schema.NullOr(Schema.Finite.check(...))`
- * shape a nullable numeric attribute takes. Deliberately shallow: bounds
- * buried deeper than one union level are a modelling smell, not a supported
+ * checks of each union member or declaration type parameter: the
+ * `Schema.NullOr(Schema.Finite.check(...))` and
+ * `Schema.OptionFromNullOr(Schema.Finite.check(...))` shapes a nullable numeric
+ * attribute takes, which so derive the same CHECK. Deliberately shallow:
+ * bounds buried deeper than one level are a modelling smell, not a supported
  * shape. `Schema.isInt()`'s safe-integer range is the integer type, not a
  * declared bound, so `Schema.Int` alone yields `Option.none()`.
  *
@@ -426,7 +435,7 @@ const collectCheckBounds = (
 export const numericBounds = (schema: Schema.Constraint): Option.Option<NumericBounds> => {
   const { ast } = schema;
   const bounds = Arr.reduce(
-    SchemaAST.isUnion(ast) ? ast.types : [],
+    SchemaAST.isUnion(ast) ? ast.types : SchemaAST.isDeclaration(ast) ? ast.typeParameters : [],
     collectCheckBounds(Option.fromNullishOr(ast.checks), {}),
     (acc, member) => collectCheckBounds(Option.fromNullishOr(member.checks), acc),
   );

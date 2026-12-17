@@ -11,18 +11,19 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Deferred from "effect/Deferred";
 import * as Option from "effect/Option";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 import { makePgDatabase } from "../../src/PgDatabase.ts";
 import { makeTestTransaction } from "../../src/Testing.ts";
 import { makeVersionedRow, versionColumn } from "../../src/VersionedRow.ts";
-import { integrationDatabaseLayer } from "./database-url.ts";
+import { awaitLockWaiter, integrationLayerWith, separateDatabase } from "./database-url.ts";
 
 const database = makePgDatabase({ relations: {}, key: "Database" });
 const { CurrentTransaction, transact } = database;
-const runtime = ManagedRuntime.make(integrationDatabaseLayer(database));
-const { runInTestTransaction, attemptInSavepoint } = makeTestTransaction(database);
+const { inTestTransaction, attemptInSavepoint } = makeTestTransaction(database);
 
 const account = pgTable("versioned_row_spec", {
   id: uuid("id").primaryKey(),
@@ -35,33 +36,23 @@ const accounts = makeVersionedRow({ table: account, CurrentTransaction, type: "a
 const A = "00000000-0000-4000-8000-0000000000c1";
 const B = "00000000-0000-4000-8000-0000000000c2";
 
-const exec = (statement: ReturnType<typeof sql>) =>
-  runtime.runPromise(
-    transact(
-      Effect.gen(function* () {
-        const tx = yield* CurrentTransaction;
-        yield* tx.execute(statement);
-      }),
-    ),
-  );
-
-beforeAll(() =>
-  exec(sql`
-    CREATE TABLE IF NOT EXISTS versioned_row_spec (
-      id uuid PRIMARY KEY,
-      name text NOT NULL,
-      email text CONSTRAINT versioned_row_spec_email_unique UNIQUE,
-      version bigint NOT NULL DEFAULT 0
-    )`),
-);
-
-afterAll(async () => {
-  await exec(sql`DROP TABLE IF EXISTS versioned_row_spec`);
-  await runtime.dispose();
+const exec = Effect.fn("versionedRow.exec")(function* (statement: ReturnType<typeof sql>) {
+  yield* transact(Effect.flatMap(CurrentTransaction, (tx) => tx.execute(statement)));
 });
 
-const run = <A, E>(effect: Effect.Effect<A, E, "Database" | "Database/CurrentTransaction">) =>
-  runInTestTransaction(runtime, effect);
+/** The spec's table, committed for the block and dropped after it. */
+const specTable = Layer.effectDiscard(
+  Effect.acquireRelease(
+    exec(sql`
+      CREATE TABLE IF NOT EXISTS versioned_row_spec (
+        id uuid PRIMARY KEY,
+        name text NOT NULL,
+        email text CONSTRAINT versioned_row_spec_email_unique UNIQUE,
+        version bigint NOT NULL DEFAULT 0
+      )`),
+    () => Effect.orDie(exec(sql`DROP TABLE IF EXISTS versioned_row_spec`)),
+  ),
+);
 
 /** The tag of an effect's typed failure, if it failed with one. */
 const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
@@ -69,114 +60,125 @@ const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<
     Option.map(Exit.findErrorOption(exit), (error) => error._tag),
   );
 
-describe("makeVersionedRow", () => {
-  it("inserts at version 0, bumps on each write, and loads row and version together", async () => {
-    await run(
+integrationLayerWith(
+  database,
+  specTable,
+)((it) => {
+  describe("makeVersionedRow", () => {
+    it.effect("inserts at version 0, bumps on each write, and loads row and version together", () =>
+      inTestTransaction(
+        Effect.gen(function* () {
+          expect(yield* accounts.insert(A, { name: "Ada" })).toEqual({ id: A, version: 0n });
+          expect(
+            yield* accounts.update({ id: A, patch: { name: "Ada L." }, expectedVersion: 0n }),
+          ).toEqual({ id: A, version: 1n });
+          expect(yield* accounts.update({ id: A, patch: {} })).toEqual({ id: A, version: 2n });
+          expect(yield* accounts.load(A)).toEqual(
+            Option.some({ id: A, name: "Ada L.", email: null, version: 2n }),
+          );
+          expect(yield* accounts.load(B)).toEqual(Option.none());
+        }),
+      ),
+    );
+
+    it.effect("never upserts, and reports another unique key as a UniqueViolation", () =>
       Effect.gen(function* () {
-        expect(yield* accounts.insert(A, { name: "Ada" })).toEqual({ id: A, version: 0n });
-        expect(
-          yield* accounts.update({ id: A, patch: { name: "Ada L." }, expectedVersion: 0n }),
-        ).toEqual({ id: A, version: 1n });
-        expect(yield* accounts.update({ id: A, patch: {} })).toEqual({ id: A, version: 2n });
-        expect(yield* accounts.load(A)).toEqual(
-          Option.some({ id: A, name: "Ada L.", email: null, version: 2n }),
+        yield* inTestTransaction(
+          Effect.gen(function* () {
+            yield* accounts.insert(A, { name: "Ada", email: "ada@example.com" });
+            // A refused insert aborts the transaction, so each runs in a savepoint.
+            const taken = yield* attemptInSavepoint(accounts.insert(A, { name: "Other" }));
+            expect(Option.map(Exit.findErrorOption(taken), (e) => e._tag)).toEqual(
+              Option.some("NodeAlreadyExists"),
+            );
+          }),
         );
-        expect(yield* accounts.load(B)).toEqual(Option.none());
+        yield* inTestTransaction(
+          Effect.gen(function* () {
+            yield* accounts.insert(A, { name: "Ada", email: "ada@example.com" });
+            const duplicate = yield* attemptInSavepoint(
+              accounts.insert(B, { name: "Bea", email: "ada@example.com" }),
+            );
+            expect(Option.map(Exit.findErrorOption(duplicate), (e) => e._tag)).toEqual(
+              Option.some("UniqueViolation"),
+            );
+          }),
+        );
       }),
     );
-  });
 
-  it("never upserts, and reports another unique key as a UniqueViolation", async () => {
-    await run(
-      Effect.gen(function* () {
-        yield* accounts.insert(A, { name: "Ada", email: "ada@example.com" });
-        // A refused insert aborts the transaction, so each runs in a savepoint.
-        const taken = yield* attemptInSavepoint(accounts.insert(A, { name: "Other" }));
-        expect(Option.map(Exit.findErrorOption(taken), (e) => e._tag)).toEqual(
-          Option.some("NodeAlreadyExists"),
-        );
-      }),
-    );
-    await run(
-      Effect.gen(function* () {
-        yield* accounts.insert(A, { name: "Ada", email: "ada@example.com" });
-        const duplicate = yield* attemptInSavepoint(
-          accounts.insert(B, { name: "Bea", email: "ada@example.com" }),
-        );
-        expect(Option.map(Exit.findErrorOption(duplicate), (e) => e._tag)).toEqual(
-          Option.some("UniqueViolation"),
-        );
-      }),
-    );
-  });
-
-  it("writes nothing under a stale precondition, and reports an unknown id", async () => {
-    await run(
-      Effect.gen(function* () {
-        yield* accounts.insert(A, { name: "Ada" });
-        yield* accounts.update({ id: A, patch: { name: "Ada L." } });
-        const stale = yield* Effect.exit(
-          accounts.update({ id: A, patch: { name: "Lost" }, expectedVersion: 0n }),
-        );
-        expect(Exit.findErrorOption(stale)).toEqual(
-          Option.some(expect.objectContaining({ _tag: "StaleVersion", expected: 0n, current: 1n })),
-        );
-        expect(yield* tagOf(accounts.delete(A, { expectedVersion: 0n }))).toEqual(
-          Option.some("StaleVersion"),
-        );
-        expect(Option.map(yield* accounts.load(A), (row) => row.name)).toEqual(
-          Option.some("Ada L."),
-        );
-        expect(yield* tagOf(accounts.update({ id: B, patch: {} }))).toEqual(
-          Option.some("NodeNotFound"),
-        );
-        expect(yield* tagOf(accounts.update({ id: B, patch: {}, expectedVersion: 0n }))).toEqual(
-          Option.some("NodeNotFound"),
-        );
-        expect(yield* accounts.delete(A, { expectedVersion: 1n })).toEqual({ id: A, version: 1n });
-        expect(yield* accounts.load(A)).toEqual(Option.none());
-        expect(yield* tagOf(accounts.delete(A))).toEqual(Option.some("NodeNotFound"));
-      }),
-    );
-  });
-
-  describe("two transactions writing from the same read", () => {
-    const first = ManagedRuntime.make(integrationDatabaseLayer(database));
-    const second = ManagedRuntime.make(integrationDatabaseLayer(database));
-
-    afterAll(async () => {
-      await exec(sql`DELETE FROM versioned_row_spec WHERE id = ${A}`);
-      await first.dispose();
-      await second.dispose();
-    });
-
-    it("let the first write and fail the second StaleVersion", async () => {
-      await first.runPromise(transact(accounts.insert(A, { name: "Ada" })));
-      const { promise: locked, resolve: haveLock } = Promise.withResolvers<void>();
-      const { promise: release, resolve: finish } = Promise.withResolvers<void>();
-      // The first holds the row lock until released; the second blocks on it,
-      // then re-checks the version the first moved.
-      const held = first.runPromise(
-        transact(
-          Effect.andThen(
-            accounts.update({ id: A, patch: { name: "First" }, expectedVersion: 0n }),
-            Effect.andThen(
-              Effect.sync(() => haveLock()),
-              Effect.tryPromise({ try: () => release, catch: () => "release rejected" as const }),
+    it.effect("writes nothing under a stale precondition, and reports an unknown id", () =>
+      inTestTransaction(
+        Effect.gen(function* () {
+          yield* accounts.insert(A, { name: "Ada" });
+          yield* accounts.update({ id: A, patch: { name: "Ada L." } });
+          const stale = yield* Effect.exit(
+            accounts.update({ id: A, patch: { name: "Lost" }, expectedVersion: 0n }),
+          );
+          expect(Exit.findErrorOption(stale)).toEqual(
+            Option.some(
+              expect.objectContaining({ _tag: "StaleVersion", expected: 0n, current: 1n }),
             ),
-          ),
-        ),
-      );
-      await locked;
-      const racing = second.runPromise(
-        transact(tagOf(accounts.update({ id: A, patch: { name: "Second" }, expectedVersion: 0n }))),
-      );
-      finish();
-      await held;
-      expect(await racing).toEqual(Option.some("StaleVersion"));
-      const loaded = await second.runPromise(transact(accounts.load(A)));
-      expect(Option.map(loaded, (row) => [row.name, row.version])).toEqual(
-        Option.some(["First", 1n]),
+          );
+          expect(yield* tagOf(accounts.delete(A, { expectedVersion: 0n }))).toEqual(
+            Option.some("StaleVersion"),
+          );
+          expect(Option.map(yield* accounts.load(A), (row) => row.name)).toEqual(
+            Option.some("Ada L."),
+          );
+          expect(yield* tagOf(accounts.update({ id: B, patch: {} }))).toEqual(
+            Option.some("NodeNotFound"),
+          );
+          expect(yield* tagOf(accounts.update({ id: B, patch: {}, expectedVersion: 0n }))).toEqual(
+            Option.some("NodeNotFound"),
+          );
+          expect(yield* accounts.delete(A, { expectedVersion: 1n })).toEqual({
+            id: A,
+            version: 1n,
+          });
+          expect(yield* accounts.load(A)).toEqual(Option.none());
+          expect(yield* tagOf(accounts.delete(A))).toEqual(Option.some("NodeNotFound"));
+        }),
+      ),
+    );
+
+    describe("two transactions writing from the same read", () => {
+      it.effect("let the first write and fail the second StaleVersion", () =>
+        Effect.gen(function* () {
+          yield* Effect.addFinalizer(() =>
+            Effect.orDie(exec(sql`DELETE FROM versioned_row_spec WHERE id = ${A}`)),
+          );
+          // The block's pool and a second one: two connections, real transactions that commit.
+          const second = yield* separateDatabase(database);
+          yield* transact(accounts.insert(A, { name: "Ada" }));
+          // The first holds the row lock until released; the second blocks on it,
+          // then re-checks the version the first moved.
+          const locked = yield* Deferred.make<void>();
+          const release = yield* Deferred.make<void>();
+          const held = yield* Effect.forkChild(
+            transact(
+              Effect.gen(function* () {
+                yield* accounts.update({ id: A, patch: { name: "First" }, expectedVersion: 0n });
+                yield* Deferred.succeed(locked, undefined);
+                yield* Deferred.await(release);
+              }),
+            ),
+          );
+          yield* Deferred.await(locked);
+          const racing = yield* Effect.forkChild(
+            transact(
+              tagOf(accounts.update({ id: A, patch: { name: "Second" }, expectedVersion: 0n })),
+            ).pipe(Effect.provideContext(second)),
+          );
+          yield* awaitLockWaiter;
+          yield* Deferred.succeed(release, undefined);
+          yield* Fiber.join(held);
+          expect(yield* Fiber.join(racing)).toEqual(Option.some("StaleVersion"));
+          const loaded = yield* transact(accounts.load(A)).pipe(Effect.provideContext(second));
+          expect(Option.map(loaded, (row) => [row.name, row.version])).toEqual(
+            Option.some(["First", 1n]),
+          );
+        }),
       );
     });
   });

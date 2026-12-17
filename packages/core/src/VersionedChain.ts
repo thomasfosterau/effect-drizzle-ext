@@ -612,7 +612,10 @@ export const makeCurrentVersionView =
       if (versionZero) {
         q = q.innerJoin(
           versionZero,
-          and(eq(rootVersion.id, versionZero.id), eq(versionZero.version, 0n)),
+          and(
+            eq(rootVersion.id, versionZero.id),
+            eq(rootColumnOf(getTableColumns(versionZero), "version"), 0n),
+          ),
         );
       }
       q = q.where(current);
@@ -2419,7 +2422,8 @@ export const makeTreeViews = <
     const projections = Arr.map(leaves, (leaf) =>
       entry.project === undefined ? noProjection() : entry.project(leaf, pathColumns(leaf)),
     );
-    const [firstKeys, ...restKeys] = Arr.map(projections, R.keys);
+    // A branch without leaves projects nothing.
+    const [firstKeys = [], ...restKeys] = Arr.map(projections, R.keys);
     Arr.forEach(restKeys, (keys, i) => {
       if (keys.join(",") !== firstKeys.join(",")) {
         treeError(

@@ -195,8 +195,8 @@ describe("executeRows", () => {
         // issues multi-statement reads); decoding pins the boundary as a typed
         // failure rather than silent misinterpretation.
         const multi = [
-          { rows: [ROWS[0]], rowCount: 1 },
-          { rows: [ROWS[1]], rowCount: 1 },
+          { rows: ROWS.slice(0, 1), rowCount: 1 },
+          { rows: ROWS.slice(1, 2), rowCount: 1 },
         ];
         const error = yield* Effect.flip(
           executeRows(clientResolving(multi), "SELECT 1; SELECT 2", IdRow),
