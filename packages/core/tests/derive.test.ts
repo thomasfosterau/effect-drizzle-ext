@@ -64,11 +64,11 @@ describe("deriveColumnsWith.fromFields", () => {
   it("applies notNull and default from the annotation", () => {
     const derived = deriveColumnsWith(builders).fromFields(widgetFields);
     const byName = R.fromEntries(columnsOf(derived).map((c) => [c.name, c]));
-    expect(byName.name.notNull).toBe(true);
-    expect(byName.size.notNull).toBe(false);
-    expect(byName.size.hasDefault).toBe(true);
-    expect(byName.size.default).toBe(7);
-    expect(byName.active.notNull).toBe(false);
+    expect(byName.name?.notNull).toBe(true);
+    expect(byName.size?.notNull).toBe(false);
+    expect(byName.size?.hasDefault).toBe(true);
+    expect(byName.size?.default).toBe(7);
+    expect(byName.active?.notNull).toBe(false);
   });
 
   it("types a defaulted column as optional on $inferInsert", () => {
@@ -123,7 +123,7 @@ describe("deriveColumnsWith.fromFields", () => {
     expect(columnsOf(derive.fromFields(fkFields)).map((c) => c.name)).toContain("owner_id");
     const config = getTableConfig(pgTable("gadget", derive.fromFields(fkFields)));
     expect(config.foreignKeys.length).toBe(1);
-    expect(config.foreignKeys[0].onDelete).toBe("cascade");
+    expect(Arr.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
   });
 
   it("throws a DerivationError when a column names a kind the registry has no builder for", () => {
@@ -162,7 +162,7 @@ describe("deriveColumnsWith.fromMeta", () => {
     });
     const columns = columnsOf(derived);
     expect(columns.map((c) => c.name)).toEqual(["title"]);
-    expect(columns[0].notNull).toBe(true);
+    expect(Arr.getUnsafe(columns, 0).notNull).toBe(true);
   });
 
   it("shares the failure modes with fromFields", () => {
@@ -245,7 +245,7 @@ describe("deriveFieldCheckConstraints", () => {
 
   it("inlines the bound numbers rather than binding them as parameters", () => {
     const dialect = new PgDialect();
-    expect(dialect.sqlToQuery(checksOf()[1].value).params).toEqual([]);
+    expect(dialect.sqlToQuery(Arr.getUnsafe(checksOf(), 1).value).params).toEqual([]);
   });
 
   it("throws a DerivationError when a bounded attribute has no column on the table", () => {
@@ -314,7 +314,9 @@ describe("deriveCheckConstraintsFrom", () => {
     );
     const checks = getTableConfig(table).checks;
     expect(checks.map((c) => c.name)).toEqual(["gauge_reading_min"]);
-    expect(new PgDialect().sqlToQuery(checks[0].value).sql).toBe('"gauge"."reading" > 5');
+    expect(new PgDialect().sqlToQuery(Arr.getUnsafe(checks, 0).value).sql).toBe(
+      '"gauge"."reading" > 5',
+    );
   });
 });
 
@@ -357,9 +359,9 @@ describe("deriveCheckConstraintsFrom over overlapping bounds", () => {
         "gauge",
       ),
     );
-    expect(new PgDialect().sqlToQuery(getTableConfig(table).checks[0].value).sql).toBe(
-      '"gauge"."reading" BETWEEN 5 AND 9',
-    );
+    expect(
+      new PgDialect().sqlToQuery(Arr.getUnsafe(getTableConfig(table).checks, 0).value).sql,
+    ).toBe('"gauge"."reading" BETWEEN 5 AND 9');
   });
 });
 

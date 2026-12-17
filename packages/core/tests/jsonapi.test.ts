@@ -187,9 +187,9 @@ describe("deriveResourceColumnsWith", () => {
     const columns = getTableConfig(pgTable("widget", derive(WidgetResource))).columns;
     const byName = R.fromEntries(columns.map((c) => [c.name, c]));
     expect(Arr.sort(R.keys(byName), Order.String)).toEqual(["name", "owner_id", "size"]);
-    expect(byName.name.notNull).toBe(true);
-    expect(byName.size.hasDefault).toBe(true);
-    expect(byName.size.default).toBe(0);
+    expect(byName.name?.notNull).toBe(true);
+    expect(byName.size?.hasDefault).toBe(true);
+    expect(byName.size?.default).toBe(0);
   });
 
   it("types a defaulted attribute's column as optional on $inferInsert", () => {
@@ -388,7 +388,7 @@ describe("resourceAttributeProjections", () => {
   it("flags the timestamp axes as dates with no column", () => {
     expect(byKey.createdAt).toMatchObject({ date: true, optional: false });
     expect(byKey.updatedAt).toMatchObject({ date: true, optional: false });
-    expect(Option.isNone(byKey.createdAt.column)).toBe(true);
+    expect(byKey.createdAt?.column).toEqual(Option.none());
   });
 
   it("flags the optional deletedAt tombstone", () => {
@@ -406,7 +406,7 @@ describe("resourceAttributeProjections", () => {
   it("flags the materialised-list attributes as arrays with no column", () => {
     Arr.forEach(["externalIdentifiers", "mappings"] as const, (key) => {
       expect(byKey[key]).toMatchObject({ array: true, date: false });
-      expect(Option.isNone(byKey[key].column)).toBe(true);
+      expect(byKey[key]?.column).toEqual(Option.none());
     });
   });
 

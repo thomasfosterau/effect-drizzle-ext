@@ -98,9 +98,14 @@ const tsgoPath = (): string => {
  * (`tests/dist-consumer`) asserts the bundled output.
  */
 const packageBuild = (manifest: PackageManifest): PackUserConfig => ({
-  entry: R.fromEntries(
-    R.toEntries(manifest.publishConfig.exports).map(
-      ([subpath, target]) => [entryName(target.default), manifest.exports[subpath]] as const,
+  // A published subpath with no workspace export has no source to build, so
+  // it gets no entry, and `check:dist` reports the missing file.
+  entry: R.getSomes(
+    R.fromEntries(
+      R.toEntries(manifest.publishConfig.exports).map(
+        ([subpath, target]) =>
+          [entryName(target.default), R.get(manifest.exports, subpath)] as const,
+      ),
     ),
   ),
   format: "esm",

@@ -46,6 +46,8 @@ export default defineConfig({
         },
       ],
       "eslint/prefer-const": "error",
+      // With `noUncheckedIndexedAccess`, a read that may miss is handled, not asserted away.
+      "typescript/no-non-null-assertion": "error",
       // `_tag` is the discriminant of every Effect tagged union and error
       // class (and of Drizzle's `_` type carrier); reading it is the point.
       "eslint/no-underscore-dangle": ["error", { allow: ["_tag"] }],
