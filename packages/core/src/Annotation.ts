@@ -421,9 +421,11 @@ const collectCheckBounds = (
 /**
  * Recover the {@link NumericBounds} a single attribute schema declares, or
  * `Option.none()` when it declares none. Reads the schema's own checks plus the
- * checks of each union member — the `Schema.NullOr(Schema.Finite.check(...))`
- * shape a nullable numeric attribute takes. Deliberately shallow: bounds
- * buried deeper than one union level are a modelling smell, not a supported
+ * checks of each union member or declaration type parameter: the
+ * `Schema.NullOr(Schema.Finite.check(...))` and
+ * `Schema.OptionFromNullOr(Schema.Finite.check(...))` shapes a nullable numeric
+ * attribute takes, which so derive the same CHECK. Deliberately shallow:
+ * bounds buried deeper than one level are a modelling smell, not a supported
  * shape. `Schema.isInt()`'s safe-integer range is the integer type, not a
  * declared bound, so `Schema.Int` alone yields `Option.none()`.
  *
@@ -433,7 +435,7 @@ const collectCheckBounds = (
 export const numericBounds = (schema: Schema.Constraint): Option.Option<NumericBounds> => {
   const { ast } = schema;
   const bounds = Arr.reduce(
-    SchemaAST.isUnion(ast) ? ast.types : [],
+    SchemaAST.isUnion(ast) ? ast.types : SchemaAST.isDeclaration(ast) ? ast.typeParameters : [],
     collectCheckBounds(Option.fromNullishOr(ast.checks), {}),
     (acc, member) => collectCheckBounds(Option.fromNullishOr(member.checks), acc),
   );
