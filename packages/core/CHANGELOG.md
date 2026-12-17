@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-drizzle-ext
 
+## 0.12.1
+
+### Patch Changes
+
+- [#341](https://github.com/thomasfosterau/effect-drizzle-ext/pull/341) [`6469549`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/646954949c350957947ed338529723e069100c3c) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `numericBounds`, and so `fieldColumnBounds`, `deriveFieldCheckConstraints` and the `./JsonApi` resource bounds, now read the value schema of a `Schema.OptionFromNullOr(...)` attribute as they read `Schema.NullOr(...)`. Switching a bounded `dbColumn` between the two spellings derives the same CHECK, so it needs no migration.
+
 ## 0.12.0
 
 ### Minor Changes
