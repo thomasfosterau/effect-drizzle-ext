@@ -25,6 +25,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
@@ -67,25 +68,26 @@ const swap = (ids: R.ReadonlyRecord<string, string>, value: unknown): unknown =>
       : value;
 
 /** The filter tree with every fixture id in its values swapped for its uuid. */
-const swapExpr = (expr: Query.Expr): Query.Expr => {
-  switch (expr._tag) {
-    case "All":
-    case "Present":
-      return expr;
-    case "Compare":
-      return { ...expr, value: swap(uuids, expr.value) };
-    case "Text":
-      return { ...expr, value: swap(uuids, expr.value) as string };
-    case "In":
-      return { ...expr, values: Arr.map(expr.values, (value) => swap(uuids, value)) };
-    case "Exists":
-    case "Not":
-      return { ...expr, filter: swapExpr(expr.filter) };
-    case "And":
-    case "Or":
-      return { ...expr, filters: Arr.map(expr.filters, swapExpr) };
-  }
-};
+const swapExpr = (expr: Query.Expr): Query.Expr =>
+  Match.valueTags(expr, {
+    All: (node) => node,
+    Present: (node) => node,
+    Compare: (node) => ({ ...node, value: swap(uuids, node.value) }),
+    Text: (node) => ({
+      ...node,
+      // SAFETY: `swap` replaces only strings `uuids` knows and passes every
+      // other value through unchanged, so a string input stays a string.
+      value: swap(uuids, node.value) as string,
+    }),
+    In: (node) => ({
+      ...node,
+      values: Arr.map(node.values, (value) => swap(uuids, value)),
+    }),
+    Exists: (node) => ({ ...node, filter: swapExpr(node.filter) }),
+    Not: (node) => ({ ...node, filter: swapExpr(node.filter) }),
+    And: (node) => ({ ...node, filters: Arr.map(node.filters, swapExpr) }),
+    Or: (node) => ({ ...node, filters: Arr.map(node.filters, swapExpr) }),
+  });
 
 /** A row or instance's relationship fields, and its id, through `ids`. */
 const swapRelationships = (
@@ -212,7 +214,7 @@ const verify = Testing.verifyReads((read, params, query, options) =>
         R.map(params, (value) => swap(uuids, value)) as never,
         // `verifyReads` narrows the query with the raw parameters, so the ids
         // in its filter tree are mapped too, keeping params and query consistent.
-        { ...query, filter: swapExpr(query.filter) } as never,
+        { ...query, filter: swapExpr(query.filter) },
         options,
       ),
     ),
