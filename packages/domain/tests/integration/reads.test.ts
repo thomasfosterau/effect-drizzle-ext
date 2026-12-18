@@ -204,33 +204,45 @@ describe("Reads", () => {
   it.each([
     ["every computed field in memory", undefined],
     ["the computed fields implemented in SQL", inSql],
-  ] as const)("passes effect-domain's read conformance suite, %s", async (_, computed) => {
-    const mismatches = await runInTestTransaction(
-      runtime,
-      Effect.gen(function* () {
-        yield* seed;
-        return yield* Transaction.atomically(verify).pipe(
-          Effect.provide(implementations(computed)),
-        );
-      }),
-    );
-    expect(mismatches).toEqual([]);
-  });
+  ] as const)(
+    "passes effect-domain's read conformance suite, %s",
+    // runInTestTransaction is promise-based (ManagedRuntime), so the callback
+    // is async rather than an Effect.
+    // @effect-diagnostics-next-line asyncFunction:off
+    async (_, computed) => {
+      const mismatches = await runInTestTransaction(
+        runtime,
+        Effect.gen(function* () {
+          yield* seed;
+          return yield* Transaction.atomically(verify).pipe(
+            Effect.provide(implementations(computed)),
+          );
+        }),
+      );
+      expect(mismatches).toEqual([]);
+    },
+  );
 
-  it("reads a translatable field back through the repository in every locale", async () => {
-    await runInTestTransaction(
-      runtime,
-      Effect.gen(function* () {
-        yield* seed;
-        const id = uuids["n-1"] ?? "";
-        const loaded = yield* Transaction.atomically(
-          Notices.Repository.use((repository) => repository.load(id)),
-        );
-        const original = Arr.findFirst(instances, (each) => each.id === "n-1");
-        expect(Option.map(loaded, ({ state }) => state)).toEqual(
-          Option.map(original, ({ instance }) => instance),
-        );
-      }),
-    );
-  });
+  it(
+    "reads a translatable field back through the repository in every locale",
+    // runInTestTransaction is promise-based (ManagedRuntime), so the callback
+    // is async rather than an Effect.
+    // @effect-diagnostics-next-line asyncFunction:off
+    async () => {
+      await runInTestTransaction(
+        runtime,
+        Effect.gen(function* () {
+          yield* seed;
+          const id = uuids["n-1"] ?? "";
+          const loaded = yield* Transaction.atomically(
+            Notices.Repository.use((repository) => repository.load(id)),
+          );
+          const original = Arr.findFirst(instances, (each) => each.id === "n-1");
+          expect(Option.map(loaded, ({ state }) => state)).toEqual(
+            Option.map(original, ({ instance }) => instance),
+          );
+        }),
+      );
+    },
+  );
 });
