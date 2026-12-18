@@ -18,6 +18,7 @@ import {
 } from "@thomasfosterau/effect-drizzle-ext-pg/Testing";
 import { Aggregate, OpenStatement, Transaction } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
+import type * as Query from "@thomasfosterau/effect-ext/Query";
 import { sql } from "drizzle-orm";
 import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
@@ -64,6 +65,27 @@ const swap = (ids: R.ReadonlyRecord<string, string>, value: unknown): unknown =>
     : Arr.isArray(value)
       ? Arr.map(value, (each) => swap(ids, each))
       : value;
+
+/** The filter tree with every fixture id in its values swapped for its uuid. */
+const swapExpr = (expr: Query.Expr): Query.Expr => {
+  switch (expr._tag) {
+    case "All":
+    case "Present":
+      return expr;
+    case "Compare":
+      return { ...expr, value: swap(uuids, expr.value) };
+    case "Text":
+      return { ...expr, value: swap(uuids, expr.value) as string };
+    case "In":
+      return { ...expr, values: Arr.map(expr.values, (value) => swap(uuids, value)) };
+    case "Exists":
+    case "Not":
+      return { ...expr, filter: swapExpr(expr.filter) };
+    case "And":
+    case "Or":
+      return { ...expr, filters: Arr.map(expr.filters, swapExpr) };
+  }
+};
 
 /** A row or instance's relationship fields, and its id, through `ids`. */
 const swapRelationships = (
@@ -181,14 +203,16 @@ const seed = Transaction.atomically(
   ),
 );
 
-/** The suite through each read's implementation, its parameters' ids mapped in and its rows' ids mapped back. */
+/** The suite through each read's implementation, its parameters' and query's ids mapped in and its rows' ids mapped back. */
 const verify = Testing.verifyReads((read, params, query, options) =>
   Effect.map(
     // SAFETY: every conformance read was declared by `Read.make`, so it carries its service key.
     (read as unknown as typeof reads.People).Implementation.use((implementation) =>
       implementation.run(
         R.map(params, (value) => swap(uuids, value)) as never,
-        query as never,
+        // `verifyReads` narrows the query with the raw parameters, so the ids
+        // in its filter tree are mapped too, keeping params and query consistent.
+        { ...query, filter: swapExpr(query.filter) } as never,
         options,
       ),
     ),
