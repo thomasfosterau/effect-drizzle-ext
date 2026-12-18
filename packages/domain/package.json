@@ -2,7 +2,7 @@
   "name": "@thomasfosterau/effect-drizzle-ext-domain",
   "version": "0.0.0",
   "private": true,
-  "description": "@thomasfosterau/effect-domain on PostgreSQL over effect-drizzle-ext: a Transaction over transact (SAVEPOINT nesting), repositories on version chains (an ontology's root aggregates with refinement as a chain move, and open statements as documents), tables derived from the ontology, and the outbox.",
+  "description": "@thomasfosterau/effect-domain on PostgreSQL over effect-drizzle-ext: a Transaction over transact (SAVEPOINT nesting), repositories on version chains (an ontology's root aggregates with refinement as a chain move, and open statements as documents), tables derived from the ontology, reads compiled to SQL, and the outbox.",
   "keywords": [
     "aggregate",
     "ddd",
@@ -36,6 +36,7 @@
     "./InstanceRepository": "./src/InstanceRepository.ts",
     "./OntologyTree": "./src/OntologyTree.ts",
     "./Outbox": "./src/Outbox.ts",
+    "./Reads": "./src/Reads.ts",
     "./Transaction": "./src/Transaction.ts"
   },
   "publishConfig": {
@@ -60,6 +61,10 @@
         "types": "./dist/Outbox.d.ts",
         "default": "./dist/Outbox.js"
       },
+      "./Reads": {
+        "types": "./dist/Reads.d.ts",
+        "default": "./dist/Reads.js"
+      },
       "./Transaction": {
         "types": "./dist/Transaction.d.ts",
         "default": "./dist/Transaction.js"
@@ -68,7 +73,8 @@
   },
   "dependencies": {
     "@thomasfosterau/effect-drizzle-ext": "workspace:^",
-    "@thomasfosterau/effect-drizzle-ext-pg": "workspace:^"
+    "@thomasfosterau/effect-drizzle-ext-pg": "workspace:^",
+    "@thomasfosterau/effect-ext": "catalog:"
   },
   "devDependencies": {
     "@effect/language-service": "catalog:",
