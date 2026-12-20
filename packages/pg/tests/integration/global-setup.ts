@@ -4,7 +4,7 @@
  * `./Testing`, reading its settings through the default `ConfigProvider`
  * (the environment, after `.env` is loaded into it) — an explicit
  * `DATABASE_URL_TEST` / `DATABASE_URL` wins and is used as-is; otherwise a fresh
- * database on a reachable local server, or a `pgvector/pgvector:pg17`
+ * database on a reachable local server, or a `pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061`
  * container via Testcontainers, migrated with the committed fixture chain
  * (`tests/fixtures/migrations`) by `./Migrations`' `applyMigrations`.
  *
@@ -26,7 +26,8 @@ import { provisionTestDatabase } from "../../src/Testing.ts";
 const MIGRATIONS_DIR = `${import.meta.dirname}/../fixtures/migrations`;
 
 /** Matches CI's service container (ci.yml) and the website / gardeneria applications'. */
-const CONTAINER_IMAGE = "pgvector/pgvector:pg17";
+const CONTAINER_IMAGE =
+  "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061";
 
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
