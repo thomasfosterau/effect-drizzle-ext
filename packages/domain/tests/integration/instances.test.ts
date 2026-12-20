@@ -20,9 +20,11 @@ import {
   Aggregate,
   Decision,
   OpenStatement,
+  Tenancy,
   Transaction,
   Type,
 } from "@thomasfosterau/effect-domain";
+import { CrossTenantAccess } from "@thomasfosterau/effect-domain/Errors";
 import { sql } from "drizzle-orm";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -37,7 +39,19 @@ import {
   Outbox,
   Transaction as PgTransaction,
 } from "@thomasfosterau/effect-drizzle-ext-domain";
-import { Book, documents, outbox, Work, workTables, workTree, works } from "../fixtures/schema.ts";
+import {
+  Book,
+  documents,
+  outbox,
+  TenantNote,
+  tenantNoteTables,
+  tenantNoteTree,
+  tenantNotes,
+  Work,
+  workTables,
+  workTree,
+  works,
+} from "../fixtures/schema.ts";
 
 // ── The aggregate ─────────────────────────────────────────────────────────
 
@@ -82,6 +96,12 @@ const Works = Aggregate.forRoot(Work, { partition: works, id: Schema.String, eve
   )
   .onConstraint("book_pages_positive", () => new TooShort());
 
+const TenantNotes = Aggregate.forRoot(TenantNote, {
+  partition: tenantNotes,
+  id: Schema.String,
+  events: [],
+});
+
 // ── The backend ───────────────────────────────────────────────────────────
 
 const database = makePgDatabase({ relations: {}, key: "Database" });
@@ -102,6 +122,16 @@ const statements = makeDocumentStore({
 const ports = Layer.mergeAll(
   PgTransaction.layer(database),
   InstanceRepository.layer(Works, { chain, statements, CurrentTransaction, actor: "tester" }),
+  InstanceRepository.layer(TenantNotes, {
+    chain: makeVersionChain({
+      tree: tenantNoteTree,
+      tables: tenantNoteTables,
+      CurrentTransaction,
+    }),
+    statements,
+    CurrentTransaction,
+    actor: "tester",
+  }),
   Outbox.layer({ outbox: makeOutbox({ table: outbox, CurrentTransaction }), CurrentTransaction }),
 );
 
@@ -115,6 +145,20 @@ const execute = (command: Publish | Retitle | Note | Bind) =>
   Transaction.atomically(Aggregate.execute(Works, ID, command));
 
 const load = Transaction.atomically(Works.Repository.use((repository) => repository.load(ID)));
+
+const TENANT_NOTE_ID = "00000000-0000-4000-8000-00000000a002";
+const saveTenantNote = Transaction.atomically(
+  TenantNotes.Repository.use((repository) =>
+    repository.save({
+      id: TENANT_NOTE_ID,
+      expected: Option.none(),
+      state: Type.of(TenantNote, { text: "hello", tenantId: "acme" }),
+    }),
+  ),
+);
+const loadTenantNote = Transaction.atomically(
+  TenantNotes.Repository.use((repository) => repository.load(TENANT_NOTE_ID)),
+);
 
 const nodeType = Effect.fn("nodeType")(function* () {
   const tx = yield* CurrentTransaction;
@@ -238,6 +282,48 @@ integration((it) => {
             expect(yield* nodeType()).toBe("Work");
           }),
         ),
+    );
+
+    it.effect("loads a tenant-scoped instance in the same tenant", () =>
+      inTestTransaction(
+        Effect.gen(function* () {
+          expect(yield* saveTenantNote).toBe(0n);
+          expect(yield* loadTenantNote.pipe(Tenancy.withTenant("acme"))).toEqual(
+            Option.some({
+              state: {
+                type: "TenantNote",
+                fields: { text: "hello", tenantId: "acme" },
+                statements: [],
+              },
+              version: 0n,
+            }),
+          );
+        }),
+      ),
+    );
+
+    it.effect("fails CrossTenantAccess for another tenant's instance", () =>
+      inTestTransaction(
+        Effect.gen(function* () {
+          yield* saveTenantNote;
+          const exit = yield* Effect.exit(loadTenantNote.pipe(Tenancy.withTenant("globex")));
+          expect(Exit.findErrorOption(exit)).toEqual(
+            Option.some(new CrossTenantAccess({ aggregate: "TenantNote", id: TENANT_NOTE_ID })),
+          );
+        }),
+      ),
+    );
+
+    it.effect("fails CrossTenantAccess with no current tenant", () =>
+      inTestTransaction(
+        Effect.gen(function* () {
+          yield* saveTenantNote;
+          const exit = yield* Effect.exit(loadTenantNote);
+          expect(Exit.findErrorOption(exit)).toEqual(
+            Option.some(new CrossTenantAccess({ aggregate: "TenantNote", id: TENANT_NOTE_ID })),
+          );
+        }),
+      ),
     );
   });
 });

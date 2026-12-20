@@ -1,0 +1,678 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bbcb0614-3224-4110-bab4-54249772b838",
+  "prevIds": [
+    "527b97cf-6d1f-4a45-b7a0-ae44f0f94a5e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "domain",
+        "TenantNote"
+      ],
+      "writes": [
+        "s|tbl|domain.TenantNote",
+        "n|tbl|domain.TenantNote",
+        "e|tbl|domain.TenantNote",
+        "n|rel|domain.TenantNote",
+        "n|type|domain.TenantNote",
+        "n|rel|domain.TenantNote_pkey",
+        "n|rel|domain.TenantNote_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|domain"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "domain",
+        "tenant_note_node"
+      ],
+      "writes": [
+        "s|tbl|domain.tenant_note_node",
+        "n|tbl|domain.tenant_note_node",
+        "e|tbl|domain.tenant_note_node",
+        "n|rel|domain.tenant_note_node",
+        "n|type|domain.tenant_note_node",
+        "n|rel|domain.tenant_note_node_pkey",
+        "n|rel|domain.tenant_note_node_id_type_unique"
+      ],
+      "reads": [
+        "n|sch|domain"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "domain",
+        "tenant_note_node_version"
+      ],
+      "writes": [
+        "s|tbl|domain.tenant_note_node_version",
+        "n|tbl|domain.tenant_note_node_version",
+        "e|tbl|domain.tenant_note_node_version",
+        "n|rel|domain.tenant_note_node_version",
+        "n|type|domain.tenant_note_node_version",
+        "n|rel|domain.tenant_note_node_version_pkey"
+      ],
+      "reads": [
+        "n|sch|domain"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "domain",
+        "TenantNote_version"
+      ],
+      "writes": [
+        "s|tbl|domain.TenantNote_version",
+        "n|tbl|domain.TenantNote_version",
+        "e|tbl|domain.TenantNote_version",
+        "n|rel|domain.TenantNote_version",
+        "n|type|domain.TenantNote_version",
+        "n|rel|domain.TenantNote_version_pkey"
+      ],
+      "reads": [
+        "n|sch|domain"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "domain",
+        "TenantNote"
+      ],
+      "writes": [
+        "s|fk|domain.TenantNote.TenantNote_id_tenant_note_node_id_fkey",
+        "n|fk|domain.TenantNote.TenantNote_id_tenant_note_node_id_fkey",
+        "e|fk|domain.TenantNote.TenantNote_id_tenant_note_node_id_fkey",
+        "n|con|domain.TenantNote.TenantNote_id_tenant_note_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|domain.TenantNote",
+        "n|sch|domain",
+        "n|tbl|domain.tenant_note_node",
+        "n|sch|domain",
+        "n|col|domain.TenantNote.id",
+        "n|col|domain.tenant_note_node.id",
+        "e|uniqueness|domain.tenant_note_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "domain",
+        "TenantNote"
+      ],
+      "writes": [
+        "s|fk|domain.TenantNote.TenantNote_id_type_fk",
+        "n|fk|domain.TenantNote.TenantNote_id_type_fk",
+        "e|fk|domain.TenantNote.TenantNote_id_type_fk",
+        "n|con|domain.TenantNote.TenantNote_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|domain.TenantNote",
+        "n|sch|domain",
+        "n|tbl|domain.tenant_note_node",
+        "n|sch|domain",
+        "n|col|domain.TenantNote.id",
+        "n|col|domain.TenantNote.type",
+        "n|col|domain.tenant_note_node.id",
+        "n|col|domain.tenant_note_node.type",
+        "e|uniqueness|domain.tenant_note_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "domain",
+        "tenant_note_node_version"
+      ],
+      "writes": [
+        "s|fk|domain.tenant_note_node_version.tenant_note_node_version_id_tenant_note_node_id_fkey",
+        "n|fk|domain.tenant_note_node_version.tenant_note_node_version_id_tenant_note_node_id_fkey",
+        "e|fk|domain.tenant_note_node_version.tenant_note_node_version_id_tenant_note_node_id_fkey",
+        "n|con|domain.tenant_note_node_version.tenant_note_node_version_id_tenant_note_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|domain.tenant_note_node_version",
+        "n|sch|domain",
+        "n|tbl|domain.tenant_note_node",
+        "n|sch|domain",
+        "n|col|domain.tenant_note_node_version.id",
+        "n|col|domain.tenant_note_node.id",
+        "e|uniqueness|domain.tenant_note_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "domain",
+        "TenantNote_version"
+      ],
+      "writes": [
+        "s|fk|domain.TenantNote_version.TenantNote_version_id_TenantNote_id_fkey",
+        "n|fk|domain.TenantNote_version.TenantNote_version_id_TenantNote_id_fkey",
+        "e|fk|domain.TenantNote_version.TenantNote_version_id_TenantNote_id_fkey",
+        "n|con|domain.TenantNote_version.TenantNote_version_id_TenantNote_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|domain.TenantNote_version",
+        "n|sch|domain",
+        "n|tbl|domain.TenantNote",
+        "n|sch|domain",
+        "n|col|domain.TenantNote_version.id",
+        "n|col|domain.TenantNote.id",
+        "e|uniqueness|domain.TenantNote.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "domain",
+        "TenantNote_version"
+      ],
+      "writes": [
+        "s|fk|domain.TenantNote_version.TenantNote_version_tenant_note_node_version_fk",
+        "n|fk|domain.TenantNote_version.TenantNote_version_tenant_note_node_version_fk",
+        "e|fk|domain.TenantNote_version.TenantNote_version_tenant_note_node_version_fk",
+        "n|con|domain.TenantNote_version.TenantNote_version_tenant_note_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|domain.TenantNote_version",
+        "n|sch|domain",
+        "n|tbl|domain.tenant_note_node_version",
+        "n|sch|domain",
+        "n|col|domain.TenantNote_version.id",
+        "n|col|domain.TenantNote_version.version",
+        "n|col|domain.tenant_note_node_version.id",
+        "n|col|domain.tenant_note_node_version.version",
+        "e|uniqueness|domain.tenant_note_node_version.id.version"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "name": "TenantNote",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "name": "tenant_note_node",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "name": "tenant_note_node_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "name": "TenantNote_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "tenant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "open_statements",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "TenantNote_id_tenant_note_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "domain",
+        "tableTo": "tenant_note_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "TenantNote_id_type_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "schemaTo": "domain",
+        "tableTo": "tenant_note_node",
+        "columnsTo": [
+          "id",
+          "type"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "tenant_note_node_version_id_tenant_note_node_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "domain",
+        "tableTo": "tenant_note_node",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "TenantNote_version_id_TenantNote_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "domain",
+        "tableTo": "TenantNote",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "TenantNote_version_tenant_note_node_version_fk",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "version"
+        ],
+        "schemaTo": "domain",
+        "tableTo": "tenant_note_node_version",
+        "columnsTo": [
+          "id",
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "tenant_note_node_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote_version",
+        "name": "TenantNote_version_pkey",
+        "columns": [
+          "id",
+          "version"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "TenantNote_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node",
+        "name": "tenant_note_node_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "TenantNote_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node",
+        "name": "tenant_note_node_id_type_unique",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "type"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "TenantNote",
+        "name": "TenantNote_type_valid",
+        "value": "\"type\" IN ('TenantNote')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "tenant_note_node_version",
+        "name": "tenant_note_node_version_action_valid",
+        "value": "\"action\" IN ('create', 'update', 'delete')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
