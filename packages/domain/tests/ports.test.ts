@@ -21,7 +21,15 @@ import {
   NotNullViolation,
   UniqueViolation,
 } from "@thomasfosterau/effect-drizzle-ext/Errors";
-import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  Decision,
+  Ontology,
+  Tenancy,
+  Transaction,
+  Type,
+} from "@thomasfosterau/effect-domain";
+import { CrossTenantAccess } from "@thomasfosterau/effect-domain/Errors";
 import { Outbox as OutboxPort } from "@thomasfosterau/effect-domain/Outbox";
 import type * as PgOutbox from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import * as Arr from "effect/Array";
@@ -39,6 +47,7 @@ import { ConnectionError, SqlError, SqlSyntaxError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
 import {
   ChainRepository,
+  InstanceRepository,
   Outbox,
   Transaction as PgTransaction,
 } from "@thomasfosterau/effect-drizzle-ext-domain";
@@ -459,6 +468,77 @@ describe("ChainRepository.layer", () => {
       );
       expect(Exit.hasDies(exit)).toBe(true);
     }).pipe(Effect.scoped),
+  );
+});
+
+describe("InstanceRepository.layer", () => {
+  const Note = Type.make("Note", {
+    fields: { text: Schema.String, ...Tenancy.fields },
+  });
+  const Notes = Aggregate.forRoot(Note, {
+    partition: Aggregate.partition(Ontology.make([Note]), { roots: [Note] }),
+    id: Schema.String,
+    events: [],
+  });
+  const ID = "n-1";
+  const repository = InstanceRepository.layer(Notes, {
+    chain: {
+      Note: {
+        load: () =>
+          Effect.andThen(
+            CurrentTransaction,
+            Effect.succeedSome({
+              state: { text: "hello", tenantId: "acme", openStatements: null },
+              version: 0n,
+              action: "create",
+              keyed: {},
+            }),
+          ),
+        create: unused,
+        update: unused,
+        refine: unused,
+      },
+    } as never,
+    statements: { put: unused, get: unused },
+    CurrentTransaction,
+  });
+  const load = Notes.Repository.use((port) => port.load(ID)).pipe(
+    Effect.provide(repository),
+    Effect.provideService(Transaction.InTransaction, { backend: "postgres" }),
+    Effect.provideService(CurrentTransaction, { depth: 1 }),
+  );
+
+  it.effect("loads an instance in the current tenant", () =>
+    Effect.gen(function* () {
+      expect(yield* load.pipe(Tenancy.withTenant("acme"))).toEqual(
+        Option.some({
+          state: {
+            type: "Note",
+            fields: { text: "hello", tenantId: "acme" },
+            statements: [],
+          },
+          version: 0n,
+        }),
+      );
+    }),
+  );
+
+  it.effect("fails CrossTenantAccess for another tenant's instance", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(load.pipe(Tenancy.withTenant("globex")));
+      expect(Exit.findErrorOption(exit)).toEqual(
+        Option.some(new CrossTenantAccess({ aggregate: "Note", id: ID })),
+      );
+    }),
+  );
+
+  it.effect("fails CrossTenantAccess with no current tenant", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(load);
+      expect(Exit.findErrorOption(exit)).toEqual(
+        Option.some(new CrossTenantAccess({ aggregate: "Note", id: ID })),
+      );
+    }),
   );
 });
 

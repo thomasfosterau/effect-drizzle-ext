@@ -6,7 +6,7 @@
  *
  * @module InstanceRepository
  */
-import type { Aggregate, Tagged } from "@thomasfosterau/effect-domain/Aggregate";
+import * as Aggregate from "@thomasfosterau/effect-domain/Aggregate";
 import { VersionConflict } from "@thomasfosterau/effect-domain/Errors";
 import type { OpenStatement } from "@thomasfosterau/effect-domain";
 import type * as Repository from "@thomasfosterau/effect-domain/Repository";
@@ -93,12 +93,12 @@ export interface Options<T extends ChainTables, E, I> {
 }
 
 /** The aggregate {@link layer} stores: one declared on a root type. */
-export type Rooted<Root extends Type.Any, Members extends Type.Any, Id> = Aggregate<
+export type Rooted<Root extends Type.Any, Members extends Type.Any, Id> = Aggregate.Aggregate<
   Root["name"],
   Id,
   Type.Instance<Members>,
-  Tagged,
-  Tagged,
+  Aggregate.Tagged,
+  Aggregate.Tagged,
   unknown
 > & { readonly root: Root; readonly members: ReadonlyArray<Members> };
 
@@ -194,7 +194,7 @@ export const layer = <
 
   const load = Effect.fn(`${aggregate.name}.load`)(function* (id: Id) {
     const key = encode(id);
-    return yield* chainOps.read(
+    const loaded = yield* chainOps.read(
       Effect.gen(function* () {
         const found = yield* Effect.map(holders(key), mostSpecific);
         if (Option.isNone(found)) {
@@ -217,6 +217,7 @@ export const layer = <
         });
       }),
     );
+    return yield* Aggregate.scopeLoaded(aggregate, id, loaded);
   });
 
   /** Every column of `type`'s path: the instance's value encoded, `null` when absent, and the statements' hash. */

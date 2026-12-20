@@ -543,8 +543,8 @@ const compileOrDie = <A>(
 
 /**
  * `read`'s implementation on PostgreSQL. Its rows are `read.type`'s leaf view
- * (which ranges over the type's extent), narrowed by the read's own filter
- * for the parameters and then the caller's query, compiled by
+ * (which ranges over the type's extent), running the query `Read.run` narrowed
+ * with the read's own filter, tenant scope and the caller's query, compiled by
  * `Compile.compile` with `id` as the tiebreak; `Exists` follows each
  * relationship and inverse into its range's or domain's view. With
  * `options.locales`, each row's translatable fields are those of the first
@@ -583,10 +583,10 @@ export const layer = <
     read.Implementation,
     Effect.map(Effect.context<Key>(), (context) =>
       read.Implementation.of({
-        run: (params, query, runOptions) =>
+        run: (_params, query, runOptions) =>
           // SAFETY: the rows are `read.result`'s: `rowOf` builds each from the
           // read's declared fields (decoded), its computed fields and its locale.
-          run(read, options, params, query, runOptions ?? {}).pipe(
+          run(read, options, query, runOptions ?? {}).pipe(
             Effect.provideContext(context),
           ) as Effect.Effect<ReadonlyArray<Read.Row<Read.RowFields<T, C>>>, TransientFailure>,
       }),
@@ -640,12 +640,11 @@ const inMemoryPlan = (
   };
 };
 
-/** How `read` answers `query` for `params`: all in SQL, unless it filters or sorts on an in-memory computed field. */
+/** How `read` answers its narrowed `query`: all in SQL, unless it filters or sorts on an in-memory computed field. */
 const planOf = (
   read: Read.Any,
   storage: ReadonlyArray<Storage>,
   computed: Readonly<Record<string, ComputedSql>>,
-  params: Read.AnyParams,
   query: Query.Query<never>,
   locales: ReadonlyArray<string>,
 ): Plan => {
@@ -653,8 +652,7 @@ const planOf = (
   const inSql = R.filter(computed, (_, name) => R.has(read.computed, name));
   const source = sourceOf(scope, read.type, "rows", inSql);
   const target = targetOf(scope, read.type, source);
-  const own: Query.Expr = query.filter;
-  const filter = Query.and<unknown>(read.filter(params), own);
+  const filter = query.filter;
   const selection = R.filter(source.fields, (_, key) => !key.includes(".") && !R.has(inSql, key));
   const inMemory = (path: string) => R.has(read.computed, path) && !R.has(inSql, path);
   return Arr.some(pathsOf(filter), inMemory) || Arr.some(query.sort, ({ field }) => inMemory(field))
@@ -670,16 +668,14 @@ const planOf = (
 const run = <Key extends string>(
   read: Read.Any,
   options: Options<Key>,
-  params: Read.AnyParams,
   query: Query.Query<never>,
-  runOptions: Read.RunOptions,
+  runOptions: Read.ScopedOptions,
 ): Effect.Effect<ReadonlyArray<Row>, TransientFailure, Key> =>
   Effect.gen(function* () {
     const { source, selection, compiled, finish } = planOf(
       read,
       options.storage,
       options.computed ?? {},
-      params,
       query,
       runOptions.locales ?? [],
     );

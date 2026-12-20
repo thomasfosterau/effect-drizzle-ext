@@ -138,6 +138,16 @@ describe("Reads.layer", () => {
     }),
   );
 
+  it.effect("runs the narrowed query without reapplying the read's own filter", () =>
+    Effect.gen(function* () {
+      const recorded: Array<Recorded> = [];
+      yield* Read.run(reads.ByAuthor, { author: "u-1" }, Query.make()).pipe(
+        Effect.provide(Reads.layer(reads.ByAuthor, optionsWith([], recorded))),
+      );
+      expect(recorded[0]?.query.params).toEqual(["u-1"]);
+    }),
+  );
+
   it.effect("binds JSON path segments containing SQL and text-array punctuation", () =>
     Effect.gen(function* () {
       const keys = ["'", '"', ",", "{", "}", "\\"] as const;
