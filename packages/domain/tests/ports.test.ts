@@ -13,6 +13,7 @@ import {
   NodeNotFound,
   StaleVersion,
   VersionConflict as ChainVersionConflict,
+  type ChainTables,
   type LeafChain,
 } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import {
@@ -480,29 +481,35 @@ describe("InstanceRepository.layer", () => {
     id: Schema.String,
     events: [],
   });
-  const ID = "n-1";
+  const NOTE_ID = "n-1";
+  // SAFETY: the fake supplies every LeafStore operation InstanceRepository uses; no other chain operation runs.
+  const chain = {
+    Note: {
+      load: () =>
+        Effect.andThen(
+          CurrentTransaction,
+          Effect.succeedSome({
+            state: { text: "hello", tenantId: "acme", openStatements: null },
+            version: 0n,
+            action: "create",
+            keyed: {},
+          }),
+        ),
+      create: unused,
+      update: unused,
+      refine: unused,
+    },
+  } as unknown as InstanceRepository.Options<
+    ChainTables,
+    never,
+    "Fake/CurrentTransaction"
+  >["chain"];
   const repository = InstanceRepository.layer(Notes, {
-    chain: {
-      Note: {
-        load: () =>
-          Effect.andThen(
-            CurrentTransaction,
-            Effect.succeedSome({
-              state: { text: "hello", tenantId: "acme", openStatements: null },
-              version: 0n,
-              action: "create",
-              keyed: {},
-            }),
-          ),
-        create: unused,
-        update: unused,
-        refine: unused,
-      },
-    } as never,
+    chain,
     statements: { put: unused, get: unused },
     CurrentTransaction,
   });
-  const load = Notes.Repository.use((port) => port.load(ID)).pipe(
+  const load = Notes.Repository.use((port) => port.load(NOTE_ID)).pipe(
     Effect.provide(repository),
     Effect.provideService(Transaction.InTransaction, { backend: "postgres" }),
     Effect.provideService(CurrentTransaction, { depth: 1 }),
@@ -527,7 +534,7 @@ describe("InstanceRepository.layer", () => {
     Effect.gen(function* () {
       const exit = yield* Effect.exit(load.pipe(Tenancy.withTenant("globex")));
       expect(Exit.findErrorOption(exit)).toEqual(
-        Option.some(new CrossTenantAccess({ aggregate: "Note", id: ID })),
+        Option.some(new CrossTenantAccess({ aggregate: "Note", id: NOTE_ID })),
       );
     }),
   );
@@ -536,7 +543,7 @@ describe("InstanceRepository.layer", () => {
     Effect.gen(function* () {
       const exit = yield* Effect.exit(load);
       expect(Exit.findErrorOption(exit)).toEqual(
-        Option.some(new CrossTenantAccess({ aggregate: "Note", id: ID })),
+        Option.some(new CrossTenantAccess({ aggregate: "Note", id: NOTE_ID })),
       );
     }),
   );
