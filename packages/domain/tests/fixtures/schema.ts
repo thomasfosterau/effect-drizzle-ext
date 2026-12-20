@@ -13,7 +13,14 @@
 import { dbColumn, defineTree } from "@thomasfosterau/effect-drizzle-ext/Annotation";
 import type { ColumnBuilders } from "@thomasfosterau/effect-drizzle-ext/Derive";
 import { makeTreeTables, makeTreeViews } from "@thomasfosterau/effect-drizzle-ext/VersionedChain";
-import { Aggregate, FieldRole, Ontology, Relationship, Type } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  FieldRole,
+  Ontology,
+  Relationship,
+  Tenancy,
+  Type,
+} from "@thomasfosterau/effect-domain";
 import { documentColumns } from "@thomasfosterau/effect-drizzle-ext-pg/Documents";
 import { OntologyTree } from "@thomasfosterau/effect-drizzle-ext-domain";
 import { outboxColumns, outboxConstraints } from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
@@ -119,6 +126,40 @@ export const work = workLevel.stable;
 export const workVersion = workLevel.version;
 export const book = bookLevel.stable;
 export const bookVersion = bookLevel.version;
+
+export const TenantNote = Type.make("TenantNote", {
+  fields: {
+    text: dbColumn(Schema.String, { column: "text", pg: "text", notNull: true }),
+    tenantId: dbColumn(Tenancy.fields.tenantId, {
+      column: "tenant_id",
+      pg: "text",
+      notNull: true,
+    }),
+  },
+});
+
+export const tenantNotes = Aggregate.partition(Ontology.make([TenantNote]), {
+  roots: [TenantNote],
+});
+
+export const tenantNoteTree = OntologyTree.make({
+  root: TenantNote,
+  members: tenantNotes.members(TenantNote),
+});
+
+export const tenantNoteTables = makeTreeTables(tenantNoteTree, {
+  schema: domain,
+  builders: {
+    text: (column: string) => text(column),
+  } satisfies ColumnBuilders<"text">,
+  root: { identity: "tenant_note_node" },
+});
+
+export const tenantNoteNode = tenantNoteTables.root.identity;
+export const tenantNoteNodeVersion = tenantNoteTables.root.version;
+const tenantNoteLevel = declared(tenantNoteTables.levels, "TenantNote");
+export const tenantNote = tenantNoteLevel.stable;
+export const tenantNoteVersion = tenantNoteLevel.version;
 
 // ── The read conformance fixture, on its derived trees ──────────────────────
 
