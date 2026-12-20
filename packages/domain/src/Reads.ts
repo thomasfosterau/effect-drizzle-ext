@@ -197,11 +197,10 @@ const jsonPaths = (
   if (!SchemaAST.isObjects(ast)) {
     if (Arr.isReadonlyArrayEmpty(path)) return [];
     const { cast, decoder } = leafOf(ast);
-    const pointer = `{${path.join(",")}}`;
     return [
       [
         [field, ...path].join("."),
-        sql`(${column} #>> ${sql.raw(`'${pointer}'`)})::${sql.raw(cast)}`,
+        sql`(${column} #>> ${textArray(path)})::${sql.raw(cast)}`,
         decoder,
       ],
     ];

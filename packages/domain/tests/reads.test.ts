@@ -8,7 +8,8 @@
  */
 
 import { it } from "@effect/vitest";
-import { Read } from "@thomasfosterau/effect-domain";
+import { dbColumn } from "@thomasfosterau/effect-drizzle-ext/Annotation";
+import { Aggregate, Ontology, Read, Type } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import { type SQL, sql } from "drizzle-orm";
@@ -21,6 +22,7 @@ import { pipe } from "effect/Function";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
+import * as Schema from "effect/Schema";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
 import { OntologyTree, Reads } from "@thomasfosterau/effect-drizzle-ext-domain";
@@ -133,6 +135,53 @@ describe("Reads.layer", () => {
       expect(Arr.map(rows, (row) => [row.id, row.shouted])).toEqual([["w-1", "ENGINES"]]);
       expect(recorded[0]?.columns).not.toContain("__part0");
       expect(recorded[0]?.query.sql).toContain('"rows"."rating" >=');
+    }),
+  );
+
+  it.effect("binds JSON path segments containing SQL and text-array punctuation", () =>
+    Effect.gen(function* () {
+      const keys = ["'", '"', ",", "{", "}", "\\"] as const;
+      const PunctuationPerson = Type.make("Person", {
+        fields: {
+          ...ReadPerson.fields,
+          address: dbColumn(
+            Schema.Struct({
+              "'": Schema.String,
+              '"': Schema.String,
+              ",": Schema.String,
+              "{": Schema.String,
+              "}": Schema.String,
+              "\\": Schema.String,
+            }),
+            { column: "address", pg: "jsonb", notNull: true },
+          ),
+        },
+      });
+      const partition = Aggregate.partition(Ontology.make([PunctuationPerson]), {
+        roots: [PunctuationPerson],
+      });
+      const recorded: Array<Recorded> = [];
+      yield* Read.run(reads.People, {}, Query.make()).pipe(
+        Effect.provide(
+          Reads.layer(reads.People, {
+            ...optionsWith([], recorded),
+            storage: [
+              {
+                ...personStorage,
+                tree: OntologyTree.make({
+                  root: PunctuationPerson,
+                  members: partition.members(PunctuationPerson),
+                }),
+              },
+            ],
+          }),
+        ),
+      );
+      const { sql: text, params } = recorded[0]?.query ?? { sql: "", params: [] };
+      expect(params).toEqual(keys);
+      expect(text.match(/#>> array\[\$\d+\]::text\[\]/g)).toEqual(
+        Arr.map(keys, (_, index) => `#>> array[$${index + 1}]::text[]`),
+      );
     }),
   );
 
