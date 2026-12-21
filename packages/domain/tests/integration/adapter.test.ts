@@ -98,8 +98,6 @@ const databaseLayer = Layer.unwrap(
   Effect.map(url, (value) => testDatabaseLayer(database, { url: value })),
 );
 
-const decodeState = Schema.decodeUnknownSync(Counter.state);
-
 const chain = makeVersionChain({ tree: counterTree, tables: counterTables, CurrentTransaction });
 
 const appender = makeOutbox({ table: outbox, CurrentTransaction });
@@ -109,7 +107,7 @@ const ports = Layer.mergeAll(
   ChainRepository.layer(Counter, {
     chain: chain.counter,
     CurrentTransaction,
-    fromRow: ({ state }) => decodeState(state),
+    fromRow: ({ state }) => state,
     toRow: (state) => state,
     actor: "tester",
   }),

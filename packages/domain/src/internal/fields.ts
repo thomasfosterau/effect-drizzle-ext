@@ -37,21 +37,27 @@ export const encodeFields = (fields: Schema.Struct.Fields, values: Row): Effect.
   );
 
 /**
- * `row`'s values for `fields`, decoded. A `null` column of an optional field
- * is an absent key; columns outside `fields` are ignored. A row this
- * repository wrote failing its own schema is a defect.
+ * `row`'s values for `fields` in their encoded form: a `null` column of an
+ * optional field is an absent key; columns outside `fields` are ignored.
  */
-export const decodeFields = (fields: Schema.Struct.Fields, row: Row): Effect.Effect<Row> =>
-  Effect.orDie(
-    Schema.decodeEffect(codec(fields))(
-      R.filterMap(fields, (schema, key) => {
-        const value = row[key];
-        return P.isNull(value) && isOptional(schema)
-          ? Result.failVoid
-          : Result.succeed(value === undefined ? null : value);
-      }),
-    ),
-  );
+export const storedFields = (fields: Schema.Struct.Fields, row: Row): Row =>
+  R.filterMap(fields, (schema, key) => {
+    const value = row[key];
+    return P.isNull(value) && isOptional(schema)
+      ? Result.failVoid
+      : Result.succeed(value === undefined ? null : value);
+  });
+
+/**
+ * `row`'s values for `fields`, decoded (see {@link storedFields}). Fails
+ * `SchemaError` for a row written under a schema the current one doesn't
+ * accept.
+ */
+export const decodeFields = (
+  fields: Schema.Struct.Fields,
+  row: Row,
+): Effect.Effect<Row, Schema.SchemaError> =>
+  Schema.decodeEffect(codec(fields))(storedFields(fields, row));
 
 const LineageJson = Schema.fromJsonString(Locale.Lineage);
 
@@ -122,11 +128,14 @@ export const localeLevel = (
       ),
   });
 
-/** The `localisation` a keyed `locale` level holds; none for an empty level. */
+/**
+ * The `localisation` a keyed `locale` level holds; none for an empty level.
+ * Fails `SchemaError` for a facet the type's current schemas don't decode.
+ */
 export const localisationOf = (
   type: Type.Any,
   level: Readonly<Record<string, Row>>,
-): Effect.Effect<Option.Option<Locale.Localisation>> => {
+): Effect.Effect<Option.Option<Locale.Localisation>, Schema.SchemaError> => {
   const entries = R.toEntries(level);
   return Option.match(
     Arr.findFirst(entries, ([, row]) => row["localeBase"] === true),
@@ -152,8 +161,7 @@ export const localisationOf = (
                 Option.filter(Option.fromNullishOr(row["localeLineage"]), P.isString),
                 {
                   onNone: () => Effect.succeedNone,
-                  onSome: (json) =>
-                    Effect.asSome(Effect.orDie(Schema.decodeEffect(LineageJson)(json))),
+                  onSome: (json) => Effect.asSome(Schema.decodeEffect(LineageJson)(json)),
                 },
               );
               const facet: Locale.Facet = {

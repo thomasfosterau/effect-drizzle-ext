@@ -44,6 +44,22 @@ export const documentColumns = () => ({
   document: jsonb("document").notNull(),
 });
 
+/**
+ * A stored document that no longer decodes under the store's document
+ * schema: written under an older schema the current one doesn't accept.
+ * Documents are never rewritten, so this is an expected state after a schema
+ * change, not a defect. `message` is the formatted issue and `cause` the
+ * `SchemaError`.
+ */
+export class StoredDocumentInvalid extends Schema.TaggedError<
+  StoredDocumentInvalid,
+  { readonly brand: unique symbol }
+>()("StoredDocumentInvalid", {
+  hash: Schema.String,
+  message: Schema.String,
+  cause: Schema.Defect(),
+}) {}
+
 /** What `put` answers: the document's hash, and whether this call stored it. */
 export interface PutResult {
   readonly hash: DocumentHash;
@@ -54,15 +70,25 @@ export interface PutResult {
 export interface DocumentStore<Document, E, I> {
   /**
    * Store a document unless one equal under `jsonb`'s canonical text is
-   * stored already; either way, answer its hash. Never rewrites a row.
+   * stored already; either way, answer its hash. Never rewrites a row. Fails
+   * `SchemaError` when the document doesn't encode through the store's
+   * schema.
    */
-  readonly put: (document: Document) => Effect.Effect<PutResult, E, I>;
-  /** The document a hash names, if stored. */
-  readonly get: (hash: string) => Effect.Effect<Option.Option<Document>, E, I>;
-  /** The stored documents among `hashes`, in one read, by hash. */
+  readonly put: (document: Document) => Effect.Effect<PutResult, E | Schema.SchemaError, I>;
+  /**
+   * The document a hash names, if stored. Fails {@link StoredDocumentInvalid}
+   * when it no longer decodes.
+   */
+  readonly get: (
+    hash: string,
+  ) => Effect.Effect<Option.Option<Document>, E | StoredDocumentInvalid, I>;
+  /**
+   * The stored documents among `hashes`, in one read, by hash. Fails
+   * {@link StoredDocumentInvalid} for the first that no longer decodes.
+   */
   readonly getMany: (
     hashes: ReadonlyArray<string>,
-  ) => Effect.Effect<HashMap.HashMap<DocumentHash, Document>, E, I>;
+  ) => Effect.Effect<HashMap.HashMap<DocumentHash, Document>, E | StoredDocumentInvalid, I>;
 }
 
 const columnOf = tableColumnOf("makeDocumentStore", "documentColumns");
@@ -80,8 +106,9 @@ const hashKey = (hash: DocumentHash): SQL => sql`decode(${hash}, 'hex')`;
 /**
  * Bind a document store to a table built from {@link documentColumns}, in
  * the caller's `CurrentTransaction`. `document` is the documents' schema:
- * `put` encodes through it, and a stored document that fails to decode is a
- * defect (a row written outside the store). A string that is no
+ * `put` encodes through it, failing `SchemaError` for a document that
+ * doesn't encode, and a stored document that no longer decodes (written
+ * under an older schema) fails {@link StoredDocumentInvalid}. A string that is no
  * {@link DocumentHash} names no document, and reads nothing.
  *
  * Throws `DerivationError` at module load for a table without the columns.
@@ -128,9 +155,16 @@ export const makeDocumentStore = <Document, I, Relations extends AnyRelations>(c
     const entries = yield* Effect.forEach(
       rows,
       (row) =>
-        Effect.orDie(
-          Effect.all([decodeHash(row.hash), decode(row.document)] as const, { concurrency: 1 }),
-        ),
+        Effect.gen(function* () {
+          // The hash is the database's own hex digest.
+          const key = yield* Effect.orDie(decodeHash(row.hash));
+          const value = yield* Effect.mapError(
+            decode(row.document),
+            (error) =>
+              new StoredDocumentInvalid({ hash: key, message: error.message, cause: error }),
+          );
+          return [key, value] as const;
+        }),
       { concurrency: 1 },
     );
     return HashMap.fromIterable(entries);
@@ -139,8 +173,8 @@ export const makeDocumentStore = <Document, I, Relations extends AnyRelations>(c
   return {
     put: Effect.fn("Documents.put")(function* (value: Document) {
       const tx = yield* CurrentTransaction;
-      const json = yield* Effect.orDie(encode(value));
-      const text = yield* Effect.orDie(encodeJson(json));
+      const json = yield* encode(value);
+      const text = yield* encodeJson(json);
       const inserted = yield* tx
         .insert(table)
         .values({ document: asJsonb(text) })

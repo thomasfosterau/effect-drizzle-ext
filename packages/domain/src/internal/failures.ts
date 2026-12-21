@@ -1,8 +1,9 @@
-/** How a chain write's failures become the kernel's: a conflict, a named constraint, or a driver failure. */
+/** How chain failures become the kernel's: a conflict, a named constraint, a driver failure, or stored state that no longer decodes. */
 import { type ClassifiedError, classifyError } from "@thomasfosterau/effect-drizzle-ext/Errors";
 import type * as Chain from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import {
   ConstraintViolated,
+  StoredStateInvalid,
   type TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
@@ -10,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import type * as Schema from "effect/Schema";
 import { fromDriverError } from "../Transaction.ts";
 
 /** The failures a chain write reports when another writer got there first, or the id is taken. */
@@ -75,3 +77,17 @@ export const fromWriteError = <E>(
         ),
         Option.match({ onNone: () => fromDriverError(error), onSome: Effect.fail }),
       );
+
+/**
+ * Instance `id` of `aggregate` stored in a shape its current schemas don't
+ * decode: `StoredStateInvalid`, with the formatted issue and the error.
+ */
+export const storedStateInvalid =
+  (aggregate: string, id: string) =>
+  (error: Schema.SchemaError | { readonly message: string; readonly cause: unknown }) =>
+    new StoredStateInvalid({
+      aggregate,
+      id,
+      message: error.message,
+      cause: P.isTagged(error, "SchemaError") ? error : error.cause,
+    });

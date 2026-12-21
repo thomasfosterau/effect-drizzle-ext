@@ -35,6 +35,7 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import { ConnectionError, SqlError, SqlSyntaxError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
 import {
@@ -124,9 +125,12 @@ const unused = () => Effect.die("unused");
 const makeFakeChain = Effect.fnUntraced(function* () {
   const rows = yield* Ref.make(HashMap.empty<string, Versions>());
   const fail = yield* Ref.make(Option.none<Failure>());
-  const injected = Effect.flatMap(Ref.getAndSet(fail, Option.none()), (failure) =>
-    Option.match(failure, { onNone: () => Effect.void, onSome: Effect.fail }),
-  );
+  const failRead = yield* Ref.make(Option.none<Failure>());
+  const takeFrom = (ref: Ref.Ref<Option.Option<Failure>>) =>
+    Effect.flatMap(Ref.getAndSet(ref, Option.none()), (failure) =>
+      Option.match(failure, { onNone: () => Effect.void, onSome: Effect.fail }),
+    );
+  const injected = takeFrom(fail);
   const versionsOf = (id: string) =>
     Effect.map(Ref.get(rows), (map) => Option.getOrElse(HashMap.get(map, id), (): Versions => []));
   const chain: LeafChain<
@@ -144,7 +148,7 @@ const makeFakeChain = Effect.fnUntraced(function* () {
         Effect.map(Ref.get(rows), (map) => Option.map(HashMap.get(map, id), headOf)),
       ),
     getVersion: (id, version) =>
-      Effect.map(versionsOf(id), (versions) => ({
+      Effect.map(Effect.andThen(takeFrom(failRead), versionsOf(id)), (versions) => ({
         ...headOf(versions),
         version,
         state: stateAt(versions, Number(version)),
@@ -184,7 +188,11 @@ const makeFakeChain = Effect.fnUntraced(function* () {
     load: unused,
     setPointer: unused,
   };
-  return { chain, fail: (failure: Failure) => Ref.set(fail, Option.some(failure)) };
+  return {
+    chain,
+    fail: (failure: Failure) => Ref.set(fail, Option.some(failure)),
+    failRead: (failure: Failure) => Ref.set(failRead, Option.some(failure)),
+  };
 });
 
 // ── The aggregate ─────────────────────────────────────────────────────────
@@ -221,7 +229,7 @@ const ID = CounterId.make("c-1");
 
 const setup = (options: { readonly failure?: SqlError } = {}) =>
   Effect.gen(function* () {
-    const { chain, fail } = yield* makeFakeChain();
+    const { chain, fail, failRead } = yield* makeFakeChain();
     const appended = yield* Ref.make<ReadonlyArray<PgOutbox.OutboxEvent>>([]);
     const appendFailure = yield* Ref.make(Option.none<SqlError>());
     const outbox: Outbox.Appender<SqlError, "Fake/CurrentTransaction"> = {
@@ -249,6 +257,7 @@ const setup = (options: { readonly failure?: SqlError } = {}) =>
       run,
       chain,
       fail,
+      failRead,
       failAppend: (failure: SqlError) => Ref.set(appendFailure, Option.some(failure)),
       appended: Ref.get(appended),
     };
@@ -331,6 +340,81 @@ describe("ChainRepository.layer", () => {
       expect(yield* tagOf(run(execute(new Open({ title: "a" }))))).toEqual(
         Option.some("VersionConflict"),
       );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("fails StoredStateInvalid for a stored state the current schema doesn't decode", () =>
+    Effect.gen(function* () {
+      const { run, chain } = yield* setup();
+      // Written before `count` became an integer.
+      yield* run(
+        Effect.provideService(
+          chain.create({ id: ID, state: { title: "a", count: 1.5 }, actor: undefined }),
+          CurrentTransaction,
+          { depth: 1 },
+        ),
+      );
+      const failure = yield* Effect.flip(run(execute(new Bump())));
+      expect(failure).toMatchObject({
+        _tag: "StoredStateInvalid",
+        aggregate: "Counter",
+        id: "c-1",
+      });
+      expect(Schema.isSchemaError(P.hasProperty(failure, "cause") && failure.cause)).toBe(true);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("reads an older stored shape through the aggregate's `stored` upgrade", () =>
+    Effect.gen(function* () {
+      const { chain } = yield* makeFakeChain();
+      const State = Schema.Struct({ title: Schema.String, count: Schema.Int });
+      const Upgraded = Aggregate.make("Counter", {
+        id: CounterId,
+        state: State,
+        // Counts stored before they had to be integers restart at zero.
+        stored: Schema.Union([
+          State,
+          Schema.Struct({ title: Schema.String, count: Schema.Finite }).pipe(
+            Schema.decodeTo(
+              State,
+              SchemaTransformation.transform({
+                decode: ({ title }) => ({ title, count: 0 }),
+                encode: (state) => state,
+              }),
+            ),
+          ),
+        ]),
+        events: [],
+      });
+      const context = yield* Layer.build(
+        Layer.mergeAll(
+          PgTransaction.layer(fakeDatabase()),
+          ChainRepository.layer(Upgraded, {
+            chain,
+            CurrentTransaction,
+            fromRow: ({ state }) => state,
+            toRow: (state) => state,
+          }),
+        ).pipe(Layer.provide(Layer.succeed(Database, { name: "fake" }))),
+      );
+      yield* Effect.provideService(
+        chain.create({ id: ID, state: { title: "a", count: 1.5 }, actor: undefined }),
+        CurrentTransaction,
+        { depth: 1 },
+      );
+      const loaded = yield* Transaction.atomically(
+        Upgraded.Repository.use((repository) => repository.load(ID)),
+      ).pipe(Effect.provideContext(context));
+      expect(loaded).toEqual(Option.some({ state: { title: "a", count: 0 }, version: 0n }));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("maps a retryable failure reading the head's version to TransientFailure", () =>
+    Effect.gen(function* () {
+      const { run, failRead } = yield* setup();
+      yield* run(execute(new Open({ title: "a" })));
+      yield* failRead(sqlError(true));
+      expect(yield* tagOf(run(execute(new Bump())))).toEqual(Option.some("TransientFailure"));
     }).pipe(Effect.scoped),
   );
 

@@ -66,7 +66,7 @@ Fields are stored in their schema's encoded form (`Schema.OptionFromNullOr` for 
 | --- | --- |
 | `.` | Every module below as a namespace. |
 | `./Transaction` | The kernel's `Transaction` over the database's `transact`, with the driver-failure mapping. |
-| `./ChainRepository` | A repository on one leaf of a version chain, mapped by the application's `fromRow` / `toRow`. |
+| `./ChainRepository` | A repository on one leaf of a version chain, mapped by the application's `fromRow` / `toRow`; `load` decodes with the aggregate's `stored` schema. |
 | `./OntologyTree` | The level tree of an aggregate declared on an ontology's root type: a level per type, the open statements column on the root's, a keyed `locale` level for translatable fields. |
 | `./InstanceRepository` | That aggregate's repository over the tree's chains: refinement is a chain move, open statements a document, locales the keyed `locale` level. |
 | `./Reads` | A read's implementation: compiled with core's `./Compile` over the leaf views, relationships as `EXISTS`, translatable fields in the preferred locale. |
