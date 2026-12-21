@@ -697,9 +697,13 @@ const run = <Key extends string>(
     return finish(rows);
   });
 
-/** One read row from a selected one: declared fields decoded, computed fields evaluated, the served locale. */
+/**
+ * One read row from a selected one: declared fields decoded, computed fields
+ * evaluated, the served locale. The kernel's read port has no error for a row
+ * the current schema doesn't decode, so that is a defect here.
+ */
 const rowOf = (read: Read.Any, source: Source, raw: Row): Effect.Effect<Row> =>
-  Effect.map(decodeFields(source.schemas, raw), (fields): Row => {
+  Effect.map(Effect.orDie(decodeFields(source.schemas, raw)), (fields): Row => {
     const row = {
       id: raw["id"],
       type: raw["type"],

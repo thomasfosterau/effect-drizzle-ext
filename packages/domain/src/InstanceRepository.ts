@@ -8,7 +8,7 @@
  */
 import * as Aggregate from "@thomasfosterau/effect-domain/Aggregate";
 import { VersionConflict } from "@thomasfosterau/effect-domain/Errors";
-import type { OpenStatement } from "@thomasfosterau/effect-domain";
+import { OpenStatement } from "@thomasfosterau/effect-domain";
 import type * as Repository from "@thomasfosterau/effect-domain/Repository";
 import type * as Type from "@thomasfosterau/effect-domain/Type";
 import * as Arr from "effect/Array";
@@ -19,10 +19,11 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import type { ChainConflict } from "./internal/failures.ts";
-import { decodeFields, encodeFields, localeLevel, localisationOf } from "./internal/fields.ts";
+import { type ChainConflict, storedStateInvalid } from "./internal/failures.ts";
+import { encodeFields, localeLevel, localisationOf, storedFields } from "./internal/fields.ts";
 import { onChain } from "./internal/onChain.ts";
 import type { ChainTables, VersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
+import type { StoredDocumentInvalid } from "@thomasfosterau/effect-drizzle-ext-pg/Documents";
 import type { OntologySpec } from "./OntologyTree.ts";
 import { STATEMENTS_FIELD } from "./OntologyTree.ts";
 
@@ -76,8 +77,12 @@ export interface LeafStore<E, I> {
  * `makeDocumentStore({ table, document: Schema.toCodecJson(OpenStatement.Statements), CurrentTransaction })`.
  */
 export interface StatementStore<E, I> {
-  put(document: OpenStatement.Statements): Effect.Effect<{ readonly hash: string }, E, I>;
-  get(hash: string): Effect.Effect<Option.Option<OpenStatement.Statements>, E, I>;
+  put(
+    document: OpenStatement.Statements,
+  ): Effect.Effect<{ readonly hash: string }, E | Schema.SchemaError, I>;
+  get(
+    hash: string,
+  ): Effect.Effect<Option.Option<OpenStatement.Statements>, E | StoredDocumentInvalid, I>;
 }
 
 /** What {@link layer} stores an aggregate's instances on. */
@@ -102,6 +107,8 @@ export type Rooted<Root extends Type.Any, Members extends Type.Any, Id> = Aggreg
   unknown
 > & { readonly root: Root; readonly members: ReadonlyArray<Members> };
 
+const encodeStatements = Schema.encodeEffect(OpenStatement.Statements);
+
 /** `option`'s value, or a defect saying `message`: for a state only a broken invariant reaches. */
 const orDefect = <A>(option: Option.Option<A>, message: string): Effect.Effect<A> =>
   Option.match(option, { onNone: () => Effect.die(message), onSome: Effect.succeed });
@@ -117,9 +124,15 @@ const mostSpecific = <H extends { readonly member: Type.Any }>(found: ReadonlyAr
  * id encoded as a string (a UUID for a derived tree).
  *
  * - `load` finds the leaf the node is of (the most specific leaf with a head
- *   for it: one read per member type), decodes its fields with the type's
- *   schema, reads its open statements and, for a type with translatable
- *   fields, its locales. A tombstoned or unknown id is absent.
+ *   for it: one read per member type), reads its open statements and, for a
+ *   type with translatable fields, its locales, and decodes the instance with
+ *   the aggregate's `stored` schema, so a declared upgrade reads older
+ *   shapes. Versions and documents are never rewritten, so a row written
+ *   under an older schema outlives a schema change: one that doesn't decode
+ *   (its fields, its open statements or its locales) fails
+ *   `StoredStateInvalid`. A tombstoned or unknown id is absent; a hash whose
+ *   statements document is missing is a defect, since documents are never
+ *   deleted.
  * - `save` without an expected version creates the node on its type's leaf,
  *   at version `0`. With one, it updates the node on its leaf, or, when the
  *   instance's type is below the node's leaf, refines the node to it in one
@@ -152,6 +165,7 @@ export const layer = <
   // per-leaf refinement targets type as `never`; every leaf has these operations.
   const chain = options.chain as unknown as Readonly<Record<string, LeafStore<E, I>>>;
   const encode = Schema.encodeSync(aggregate.id);
+  const decodeStored = Schema.decodeUnknownEffect(aggregate.stored);
   const typeOf = (name: string): Effect.Effect<Members> =>
     orDefect(
       Arr.findFirst(aggregate.members, (member) => member.name === name),
@@ -183,17 +197,28 @@ export const layer = <
       Arr.getSomes,
     );
 
-  const statementsOf = (row: Row) =>
+  /** The open statements `row` names, in their encoded form, as `stored` decodes them. */
+  const statementsOf = (key: string, row: Row) =>
     Option.match(Option.filter(R.get(row, STATEMENTS_FIELD), P.isString), {
       onNone: () => Effect.succeed<OpenStatement.Statements>([]),
       onSome: (hash) =>
-        Effect.flatMap(statements.get(hash), (stored) =>
-          orDefect(stored, `open statements ${hash} are missing`),
+        Effect.flatMap(
+          Effect.catchIf(
+            statements.get(hash),
+            (error): error is StoredDocumentInvalid => P.isTagged(error, "StoredDocumentInvalid"),
+            (error) => Effect.fail(storedStateInvalid(aggregate.name, key)(error)),
+          ),
+          (stored) =>
+            orDefect(stored, `${aggregate.name} ${key}: open statements ${hash} are missing`),
         ),
-    });
+    }).pipe(
+      // The store decoded them, so they encode again.
+      Effect.flatMap((open) => Effect.orDie(encodeStatements(open))),
+    );
 
   const load = Effect.fn(`${aggregate.name}.load`)(function* (id: Id) {
     const key = encode(id);
+    const invalid = storedStateInvalid(aggregate.name, key);
     const loaded = yield* chainOps.read(
       Effect.gen(function* () {
         const found = yield* Effect.map(holders(key), mostSpecific);
@@ -201,20 +226,21 @@ export const layer = <
           return Option.none<Repository.Loaded<Type.Instance<Members>>>();
         }
         const { member, snapshot } = found.value;
-        const fields = yield* decodeFields(member.fields, snapshot.state);
-        const open = yield* statementsOf(snapshot.state);
-        const localisation = yield* localisationOf(member, snapshot.keyed);
-        const instance = yield* Schema.decodeEffect(Schema.toType(member.instance))({
-          type: member.name,
-          fields,
-          statements: open,
-          ...(Option.isSome(localisation) && { localisation: localisation.value }),
-        }).pipe(Effect.orDie);
-        return Option.some({
-          // SAFETY: decoded by the schema of a member's instance.
-          state: instance as Type.Instance<Members>,
-          version: snapshot.version,
-        });
+        const open = yield* statementsOf(key, snapshot.state);
+        const localisation = yield* Effect.mapError(
+          localisationOf(member, snapshot.keyed),
+          invalid,
+        );
+        const instance = yield* Effect.mapError(
+          decodeStored({
+            type: member.name,
+            fields: storedFields(member.fields, snapshot.state),
+            statements: open,
+            ...(Option.isSome(localisation) && { localisation: localisation.value }),
+          }),
+          invalid,
+        );
+        return Option.some({ state: instance, version: snapshot.version });
       }),
     );
     return yield* Aggregate.scopeLoaded(aggregate, id, loaded);

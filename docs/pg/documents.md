@@ -21,7 +21,7 @@ Because the hash is the database's own digest of `jsonb`'s canonical text, two d
 
 ## Operations
 
-`makeDocumentStore({ table, document, CurrentTransaction })` returns three operations. Each requires `CurrentTransaction` and none opens a transaction. `document` is the documents' schema: `put` encodes through it, and a stored document that doesn't decode is a defect.
+`makeDocumentStore({ table, document, CurrentTransaction })` returns three operations. Each requires `CurrentTransaction` and none opens a transaction. `document` is the documents' schema: `put` encodes through it and fails `SchemaError` for a document that doesn't encode. Documents are never rewritten, so one stored under an older schema stays in that shape: `get` and `getMany` fail `StoredDocumentInvalid` (its `hash`, the formatted `message` and the `SchemaError` as `cause`) for one the current schema no longer decodes. To read old documents, make `document` accept their shape too, for example a union of the current schema and an older one transformed into it.
 
 | Operation | What it does |
 | --- | --- |

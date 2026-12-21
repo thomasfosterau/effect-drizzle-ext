@@ -2,7 +2,8 @@
  * `./Documents` against PostgreSQL, over a `TEMPORARY` table built from
  * `documentColumns()`'s DDL: the hash is the database's own digest of the
  * canonical `jsonb` text, an equal document under another key order is the
- * same document, and a malformed hash reads nothing.
+ * same document, a malformed hash reads nothing, and a document the current
+ * schema no longer decodes, or a value that doesn't encode, is a typed failure.
  *
  * @module packages/pg/tests/integration/documents
  */
@@ -12,6 +13,7 @@ import { pgTable } from "drizzle-orm/pg-core";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { describe, expect } from "vite-plus/test";
 import { documentColumns, makeDocumentStore } from "../../src/Documents.ts";
@@ -26,6 +28,13 @@ const { inTestTransaction } = makeTestTransaction(database);
 const documents = pgTable("documents_spec", documentColumns());
 const Doc = Schema.Struct({ title: Schema.String, tags: Schema.Array(Schema.String) });
 const store = makeDocumentStore({ table: documents, document: Doc, CurrentTransaction });
+
+/** The same table under a tightened schema: every title is now non-empty. */
+const Tightened = Schema.Struct({
+  title: Schema.NonEmptyString,
+  tags: Schema.Array(Schema.String),
+});
+const tightened = makeDocumentStore({ table: documents, document: Tightened, CurrentTransaction });
 
 const seed = Effect.fn("documents.seed")(function* () {
   const tx = yield* CurrentTransaction;
@@ -73,6 +82,39 @@ integrationLayer(database)((it) => {
           expect(yield* store.get("nope")).toEqual(Option.none());
           expect(yield* store.get("0".repeat(64))).toEqual(Option.none());
           expect(HashMap.size(yield* store.getMany([]))).toBe(0);
+        }),
+      ),
+    );
+
+    it.effect(
+      "fails StoredDocumentInvalid for a document the current schema no longer decodes",
+      () =>
+        run(
+          Effect.gen(function* () {
+            const old = yield* store.put({ title: "", tags: [] });
+            const kept = yield* store.put({ title: "Kept", tags: [] });
+            const failure = yield* Effect.flip(tightened.get(old.hash));
+            expect(failure._tag).toBe("StoredDocumentInvalid");
+            expect(failure).toMatchObject({ hash: old.hash });
+            expect(Schema.isSchemaError(P.hasProperty(failure, "cause") && failure.cause)).toBe(
+              true,
+            );
+            expect(yield* Effect.flip(tightened.getMany([kept.hash, old.hash]))).toMatchObject({
+              _tag: "StoredDocumentInvalid",
+              hash: old.hash,
+            });
+            expect(yield* tightened.get(kept.hash)).toEqual(
+              Option.some({ title: "Kept", tags: [] }),
+            );
+          }),
+        ),
+    );
+
+    it.effect("fails SchemaError for a value that doesn't encode", () =>
+      run(
+        Effect.gen(function* () {
+          const failure = yield* Effect.flip(tightened.put({ title: "", tags: [] }));
+          expect(failure._tag).toBe("SchemaError");
         }),
       ),
     );
