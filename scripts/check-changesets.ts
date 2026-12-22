@@ -5,6 +5,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import path from "node:path";
+import * as Arr from "effect/Array";
+import * as Order from "effect/Order";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -41,18 +43,19 @@ const changesetPackages = (content: string): string[] => {
 const workspacePackages = loadWorkspacePackages();
 
 const changesetDir = path.join(root, ".changeset");
-const files = readdirSync(changesetDir)
-  .filter((file) => file.endsWith(".md") && file !== "README.md")
-  .sort();
+const files = Arr.sort(
+  readdirSync(changesetDir).filter((file) => file.endsWith(".md") && file !== "README.md"),
+  Order.String,
+);
 
 const problems: string[] = [];
 for (const file of files) {
   const names = changesetPackages(readFileSync(path.join(changesetDir, file), "utf8"));
-  for (const name of names.filter((name) => !workspacePackages.has(name))) {
+  for (const name of names.filter((pkg) => !workspacePackages.has(pkg))) {
     problems.push(`${file}: names ${name}, which is not a package in this workspace`);
   }
-  const privateNames = names.filter((name) => workspacePackages.get(name) === true);
-  const publishedNames = names.filter((name) => workspacePackages.get(name) === false);
+  const privateNames = names.filter((pkg) => workspacePackages.get(pkg) === true);
+  const publishedNames = names.filter((pkg) => workspacePackages.get(pkg) === false);
   if (privateNames.length > 0 && publishedNames.length > 0) {
     problems.push(
       `${file}: mixes private package(s) ${privateNames.join(", ")} with published package(s) ${publishedNames.join(", ")}; split it in two, one changeset per kind`,
