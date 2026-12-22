@@ -1,5 +1,16 @@
 # @thomasfosterau/effect-drizzle-ext-pg
 
+## 0.13.0
+
+### Minor Changes
+
+- [#356](https://github.com/thomasfosterau/effect-drizzle-ext/pull/356) [`2ec0aff`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/2ec0aff541c146b2c5ce311d7290a0eb3a735012) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Make a stored document that no longer decodes a typed failure instead of a defect (breaking). `Documents` `get` and `getMany` fail `StoredDocumentInvalid { hash, message, cause }` for a stored document the store's schema no longer decodes, and `put` fails `SchemaError` for a document that doesn't encode. Both join the `DocumentStore` error channel; a caller that treated the error type as the driver's alone now handles these too.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-drizzle-ext@0.13.0
+
 ## 0.12.1
 
 ### Patch Changes
