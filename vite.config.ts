@@ -109,6 +109,32 @@ export default defineConfig({
     },
     overrides: [
       {
+        files: ["scripts/check-changesets.ts"],
+        rules: {
+          "effect/avoid-direct-json": "off",
+          "effect/avoid-native-fetch": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "effect/avoid-node-imports": "off",
+          "effect/avoid-process-env": "off",
+          "effect/avoid-sync-fs": "off",
+          "effect/avoid-try-catch": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/casting-awareness": "off",
+          "effect/imperative-loops": "off",
+          "effect/no-length-comparison": "off",
+          "effect/no-runtime-typeof": "off",
+          "effect/no-unsafe-dictionary-type": "off",
+          "effect/prefer-arr-match": "off",
+          "effect/prefer-effect-is": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/use-command-executor-service": "off",
+          "effect/use-console-service": "off",
+          "effect/use-filesystem-service": "off",
+          "effect/use-path-service": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         files: ["scripts/verify-release-artifact.ts"],
         rules: {
           "effect/avoid-direct-json": "off",
@@ -348,10 +374,17 @@ export default defineConfig({
   },
   run: {
     tasks: {
+      // A changeset that names a private package together with a published
+      // one only fails `changeset version` at release time; reject it first.
+      "check:changesets": {
+        command: "node scripts/check-changesets.ts",
+        cache: false,
+      },
       // Everything CI runs, in order, stopping at the first failure.
       // Integration needs PostgreSQL or Docker; the audit needs the network.
       ci: {
         command: [
+          "vp run check:changesets",
           "vp check",
           "vp run --concurrency-limit 2 check",
           // Each package's suite under its own coverage thresholds.

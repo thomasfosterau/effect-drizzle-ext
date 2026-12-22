@@ -4,5 +4,10 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "vite.package.ts", "vitest.coverage.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "vite.package.ts",
+    "vitest.coverage.config.ts",
+    "scripts/check-changesets.ts"
+  ]
 }
