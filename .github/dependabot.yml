@@ -66,6 +66,10 @@ updates:
         patterns:
           - "drizzle-orm"
           - "drizzle-kit"
+      alchemy:
+        patterns:
+          - "alchemy"
+          - "@alchemy.run/*"
       # Vite+ pins oxlint and tsrs, and `effect-tsgo patch` supports only the
       # TypeScript, oxlint and tsrs versions in its components table, so these
       # land in one PR rather than failing CI apart.
