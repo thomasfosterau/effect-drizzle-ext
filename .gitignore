@@ -33,3 +33,5 @@ dist/
 packages/*/docs/
 .vitest/
 
+# Alchemy's local cache (alchemy.run.ts).
+.alchemy/

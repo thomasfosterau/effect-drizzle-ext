@@ -5,6 +5,7 @@
     "types": ["node"]
   },
   "include": [
+    "alchemy.run.ts",
     "vite.config.ts",
     "vite.package.ts",
     "vitest.coverage.config.ts",
