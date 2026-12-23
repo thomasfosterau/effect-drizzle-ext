@@ -43,6 +43,7 @@ import {
   Outbox,
   Transaction as PgTransaction,
 } from "@thomasfosterau/effect-drizzle-ext-domain";
+import { change } from "./fixtures/change.ts";
 
 // ── Fakes ─────────────────────────────────────────────────────────────────
 
@@ -450,7 +451,12 @@ describe("ChainRepository.layer", () => {
       const save = run(
         Transaction.atomically(
           Counter.Repository.use((repository) =>
-            repository.save({ id: ID, expected: Option.none(), state: { title: "a", count: 0 } }),
+            repository.save({
+              id: ID,
+              expected: Option.none(),
+              state: { title: "a", count: 0 },
+              change,
+            }),
           ),
         ),
       );

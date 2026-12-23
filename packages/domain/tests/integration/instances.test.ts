@@ -53,6 +53,7 @@ import {
   workTree,
   works,
 } from "../fixtures/schema.ts";
+import { change } from "../fixtures/change.ts";
 
 // ── The aggregate ─────────────────────────────────────────────────────────
 
@@ -174,6 +175,7 @@ const saveTenantNote = Transaction.atomically(
       id: TENANT_NOTE_ID,
       expected: Option.none(),
       state: Type.of(TenantNote, { text: "hello", tenantId: "acme" }),
+      change,
     }),
   ),
 );
@@ -222,6 +224,7 @@ integration((it) => {
                 id: ID,
                 expected: Option.some(1n),
                 state: Type.of(Work, { title: "Notes" }),
+                change,
               }),
             );
             expect(Option.map(yield* load, ({ state }) => state.fields)).toEqual(
@@ -288,6 +291,7 @@ integration((it) => {
                   id: ID,
                   expected: Option.some(5n),
                   state: Type.of(Work, { title: "Late" }),
+                  change,
                 }),
               ),
             );

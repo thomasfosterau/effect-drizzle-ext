@@ -36,6 +36,7 @@ import {
   Transaction as PgTransaction,
 } from "@thomasfosterau/effect-drizzle-ext-domain";
 import { counterTables, counterTree, node, outbox } from "../fixtures/schema.ts";
+import { change } from "../fixtures/change.ts";
 
 // ── The aggregate ─────────────────────────────────────────────────────────
 
@@ -175,7 +176,7 @@ const readOutbox = Effect.fn("readOutbox")(function* () {
 const save = (expected: Option.Option<bigint>) =>
   Transaction.atomically(
     Counter.Repository.use((repo) =>
-      repo.save({ id: ID, expected, state: { title: "Visitors", count: 1 } }),
+      repo.save({ id: ID, expected, state: { title: "Visitors", count: 1 }, change }),
     ),
   );
 const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
