@@ -36,6 +36,10 @@ jobs:
           cache: false
           run-install: |
             - args: ["--frozen-lockfile", "--ignore-scripts"]
+      # `changeset version` never consumes a private package's changeset, so one
+      # left in place would select `version` forever and nothing would publish.
+      - name: Set aside changesets for private packages
+        run: node scripts/check-changesets.ts --drop-private
       - name: Select mode
         id: mode
         uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0

@@ -1,8 +1,12 @@
-/** Fail on a changeset that mixes private and published packages, or names an unknown one. */
+/**
+ * Fail on a changeset that mixes private and published packages, or names an
+ * unknown one. With `--drop-private`, then delete the private-only ones: the
+ * Release workflow does so in its checkout before choosing a mode.
+ */
 
 // A CI script runs in bare Node, before any Effect runtime exists.
 // @effect-diagnostics-next-line nodeBuiltinImport:off
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import path from "node:path";
 import * as Arr from "effect/Array";
@@ -49,6 +53,7 @@ const files = Arr.sort(
 );
 
 const problems: string[] = [];
+const privateOnly: string[] = [];
 for (const file of files) {
   const names = changesetPackages(readFileSync(path.join(changesetDir, file), "utf8"));
   for (const name of names.filter((pkg) => !workspacePackages.has(pkg))) {
@@ -61,6 +66,7 @@ for (const file of files) {
       `${file}: mixes private package(s) ${privateNames.join(", ")} with published package(s) ${publishedNames.join(", ")}; split it in two, one changeset per kind`,
     );
   }
+  if (privateNames.length > 0 && privateNames.length === names.length) privateOnly.push(file);
 }
 
 if (problems.length > 0) {
@@ -70,4 +76,11 @@ if (problems.length > 0) {
 } else {
   // @effect-diagnostics-next-line globalConsole:off
   console.log(`Checked ${files.length} changeset(s): none mixes private and published packages.`);
+  if (process.argv.includes("--drop-private")) {
+    for (const file of privateOnly) {
+      rmSync(path.join(changesetDir, file));
+      // @effect-diagnostics-next-line globalConsole:off
+      console.log(`Dropped ${file}: it names only private packages.`);
+    }
+  }
 }
