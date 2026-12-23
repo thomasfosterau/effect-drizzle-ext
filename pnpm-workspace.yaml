@@ -29,12 +29,13 @@ catalog:
   "@effect/platform-node": 4.2.0
   "@testcontainers/postgresql": ^12.2.2
   # A dependency, not a peer: pure Schema helpers and `Query`, with no
-  # service identity. Both 0.x lines export identical declarations for what
-  # core imports; 0.5 is the first with `Query`'s `Exists`.
-  "@thomasfosterau/effect-ext": ^0.5.0 || ^0.6.0
-  # effect-drizzle-ext-domain's kernel; 0.1.1 is the first release with the
-  # Aggregate.scopeLoaded helper the adapter's repository load requires.
-  "@thomasfosterau/effect-domain": ^0.1.1
+  # service identity. Every 0.x line here exports identical declarations for what
+  # core imports; 0.5 is the first with `Query`'s `Exists`, and 0.13 is the one
+  # effect-domain 0.2 depends on, so one copy is installed.
+  "@thomasfosterau/effect-ext": ^0.5.0 || ^0.6.0 || ^0.13.0
+  # effect-drizzle-ext-domain's kernel; 0.2.0 is the first release whose saves
+  # carry the `History.Change` the adapter's tests pass.
+  "@thomasfosterau/effect-domain": ^0.2.0
   "@thomasfosterau/effect-jsonapi": ^0.22.2
   "@types/node": ^26.6.11
   # Must equal the vitest that vite-plus bundles (see `vitest` below).
@@ -67,8 +68,8 @@ catalogs:
     "@effect/sql-pg": ^4.0.0
     "@effect/platform-node": ^4.0.0
     "@thomasfosterau/effect-jsonapi": ">=0.16.0"
-    # 0.1.1 is the first release with Aggregate.scopeLoaded.
-    "@thomasfosterau/effect-domain": ^0.1.1
+    # 0.2.0 is the first release whose saves carry a `History.Change`.
+    "@thomasfosterau/effect-domain": ^0.2.0
     # rc.5 is the oldest release CI tests (its `drizzle 1.0.0-rc.5` leg).
     drizzle-kit: ">=1.0.0-rc.5"
     drizzle-orm: ">=1.0.0-rc.5"
