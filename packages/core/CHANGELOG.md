@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-drizzle-ext
 
+## 0.13.1
+
+### Patch Changes
+
+- [#365](https://github.com/thomasfosterau/effect-drizzle-ext/pull/365) [`a98adb9`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/a98adb9261c7c87cc247bbc5d1981f774f7e1430) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Accept `@thomasfosterau/effect-ext` 0.13, so an application that also uses effect-domain 0.2 installs one copy.
+
+- [#364](https://github.com/thomasfosterau/effect-drizzle-ext/pull/364) [`18036f9`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/18036f94b57320e52a39ad2aa0ad8ff2fd343bc5) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Publish the changes listed under 0.13.0, which never reached npm. Nothing else has changed since.
+
 ## 0.13.0
 
 No changes in this release.
