@@ -1,5 +1,5 @@
 /**
- * A consumer's view of both packages: every subpath imported through its
+ * A consumer's view of every package: every subpath imported through its
  * EMITTED declarations (`paths` in tsconfig.json points the package names at
  * `dist/*.d.ts`, and `skipLibCheck` is off). Each block exercises the types a
  * real consumer depends on, so a declaration that degrades to `any` — the
@@ -131,6 +131,9 @@ import * as PgOutbox from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import * as PgTesting from "@thomasfosterau/effect-drizzle-ext-pg/Testing";
 import * as PgTin from "@thomasfosterau/effect-drizzle-ext-pg/Tin";
 import * as PgTooling from "@thomasfosterau/effect-drizzle-ext-pg/Tooling";
+import type * as Domain from "@thomasfosterau/effect-domain";
+import * as PgDomain from "@thomasfosterau/effect-drizzle-ext-domain";
+import * as OntologyTree from "@thomasfosterau/effect-drizzle-ext-domain/OntologyTree";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
@@ -535,6 +538,15 @@ export const outboxAppend = outbox.append([
 export const outboxDrain = outbox.drain(() => Effect.fail("down" as const));
 type OutboxRow = typeof outboxTable.$inferSelect;
 
+// ── effect-domain's ports ─────────────────────────────────────────────────
+
+export const domainTransaction = PgDomain.Transaction.layer(outboxDatabase);
+export const domainOutbox = PgDomain.Outbox.layer({
+  outbox,
+  CurrentTransaction: outboxDatabase.CurrentTransaction,
+});
+export const localeField = OntologyTree.translationField("title");
+
 // ── Predicate, Where, Search ──────────────────────────────────────────────
 
 export const predicate = Predicate.and(
@@ -782,6 +794,11 @@ export type Checks = [
   /** _outboxDrainKeepsPublishError */ Assert<
     Equals<Exclude<Effect.Error<typeof outboxDrain>, Effect.Error<typeof outboxAppend>>, "down">
   >,
+  /** _domainTransaction */ Assert<
+    Equals<typeof domainTransaction, Layer.Layer<Domain.Transaction.Transaction, never, "OutboxDb">>
+  >,
+  /** _domainOutbox */ Assert<Equals<typeof domainOutbox, Layer.Layer<Domain.Outbox.Outbox>>>,
+  /** _localeField */ Assert<Equals<typeof localeField, string>>,
   /** _predicate */ Assert<Equals<typeof predicate, Predicate.Predicate<never>>>,
   /** _filterPredicate */ Assert<Equals<typeof filterPredicate, Predicate.Predicate>>,
   /** _where */ Assert<Equals<typeof wherePredicate, Option.Option<SQL>>>,

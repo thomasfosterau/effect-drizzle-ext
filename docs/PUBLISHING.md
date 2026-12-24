@@ -19,7 +19,7 @@ The release jobs install with `--ignore-scripts`, set `pnpm_config_verify_deps_b
 
 1. Settings → Actions → General: allow GitHub Actions to create and approve pull requests.
 2. Deploy [`alchemy.run.ts`](../alchemy.run.ts) for the `release` environment, the rulesets and the security settings (below).
-3. On npmjs.com, for each of `@thomasfosterau/effect-drizzle-ext` and `-pg`: Settings → Trusted Publisher → GitHub Actions, repository `thomasfosterau/effect-drizzle-ext`, workflow `release.yml`, environment `release`. For a package not yet on npm, follow **First publish / new package** below.
+3. On npmjs.com, for each of `@thomasfosterau/effect-drizzle-ext`, `-pg` and `-domain`: Settings → Trusted Publisher → GitHub Actions, repository `thomasfosterau/effect-drizzle-ext`, workflow `release.yml`, environment `release`. For a package not yet on npm, follow **First publish / new package** below.
 
 [`alchemy.run.ts`](../alchemy.run.ts) declares the `release` environment (deployments from `trunk` only, the owner as a required reviewer), the `trunk` and release-tag rulesets, immutable releases, Dependabot alerts, private vulnerability reporting and secret scanning with push protection. The owner runs it, never CI or an agent:
 

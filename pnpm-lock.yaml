@@ -299,6 +299,9 @@ importers:
       '@thomasfosterau/effect-drizzle-ext':
         specifier: workspace:*
         version: link:packages/core
+      '@thomasfosterau/effect-drizzle-ext-domain':
+        specifier: workspace:*
+        version: link:packages/domain
       '@thomasfosterau/effect-drizzle-ext-pg':
         specifier: workspace:*
         version: link:packages/pg
@@ -452,6 +455,9 @@ importers:
       '@effect/sql-pg':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)
+      '@thomasfosterau/effect-domain':
+        specifier: 'catalog:'
+        version: 0.2.0(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.2.1))(effect@4.2.0)
       '@thomasfosterau/effect-jsonapi':
         specifier: 'catalog:'
         version: 0.22.2(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.2.1))(effect@4.2.0)

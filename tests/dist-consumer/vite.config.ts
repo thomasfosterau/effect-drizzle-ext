@@ -14,6 +14,7 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-drizzle-ext#build",
           "@thomasfosterau/effect-drizzle-ext-pg#build",
+          "@thomasfosterau/effect-drizzle-ext-domain#build",
         ],
         cache: {
           input: [
