@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-drizzle-ext-domain
 
-effect-domain's ports (`Transaction`, `Repository`, `Outbox`) on PostgreSQL over this repository's `core` and `pg`. Private until published.
+effect-domain's ports (`Transaction`, `Repository`, `Outbox`) on PostgreSQL over this repository's `core` and `pg`.
 
 ## Boundary
 

@@ -23,6 +23,7 @@
     "@testcontainers/postgresql": "catalog:",
     "@thomasfosterau/alchemy-github": "catalog:",
     "@thomasfosterau/effect-drizzle-ext": "workspace:*",
+    "@thomasfosterau/effect-drizzle-ext-domain": "workspace:*",
     "@thomasfosterau/effect-drizzle-ext-pg": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",

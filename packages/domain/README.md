@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-drizzle-ext-domain`
 
-effect-domain's ports on PostgreSQL over effect-drizzle-ext: the kernel's `Transaction` over `transact`, aggregate repositories on version chains, an ontology's types as a level tree with refinement as a chain move, the kernel's reads compiled to SQL over the tree's views, and the `Outbox` over the pg outbox table. Not yet published.
+effect-domain's ports on PostgreSQL over effect-drizzle-ext: the kernel's `Transaction` over `transact`, aggregate repositories on version chains, an ontology's types as a level tree with refinement as a chain move, the kernel's reads compiled to SQL over the tree's views, and the `Outbox` over the pg outbox table.
 
 **Disclaimer:** This repository and package have been created using Claude Code. The package's API and functionality is in flux, so expect churn and breaking changes.
 

@@ -17,7 +17,9 @@
       "@thomasfosterau/effect-drizzle-ext": ["../../packages/core/dist/index.d.ts"],
       "@thomasfosterau/effect-drizzle-ext/*": ["../../packages/core/dist/*.d.ts"],
       "@thomasfosterau/effect-drizzle-ext-pg": ["../../packages/pg/dist/index.d.ts"],
-      "@thomasfosterau/effect-drizzle-ext-pg/*": ["../../packages/pg/dist/*.d.ts"]
+      "@thomasfosterau/effect-drizzle-ext-pg/*": ["../../packages/pg/dist/*.d.ts"],
+      "@thomasfosterau/effect-drizzle-ext-domain": ["../../packages/domain/dist/index.d.ts"],
+      "@thomasfosterau/effect-drizzle-ext-domain/*": ["../../packages/domain/dist/*.d.ts"]
     }
   },
   "include": ["src", "scripts"]
