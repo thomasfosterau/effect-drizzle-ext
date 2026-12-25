@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-drizzle-ext-domain",
-  "version": "0.0.0",
+  "version": "0.13.2",
   "description": "@thomasfosterau/effect-domain on PostgreSQL over effect-drizzle-ext: a Transaction over transact (SAVEPOINT nesting), repositories on version chains (an ontology's root aggregates with refinement as a chain move, and open statements as documents), tables derived from the ontology, reads compiled to SQL, and the outbox.",
   "keywords": [
     "aggregate",
