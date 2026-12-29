@@ -22,9 +22,9 @@ import {
   doublePrecision,
   getTableConfig,
   getViewConfig,
+  isPgView,
   type PgTable,
   pgTable,
-  type PgView,
   text,
 } from "drizzle-orm/pg-core";
 import * as Arr from "effect/Array";
@@ -145,8 +145,9 @@ interface ViewInfo {
 }
 
 const viewInfo = (view: View): ViewInfo => {
-  // SAFETY: `Storage.views` holds `makeTreeViews(...).leaves`, each a `pgView`.
-  const config = getViewConfig(view as PgView);
+  // `Storage.views` holds `makeTreeViews(...).leaves`, each a `pgView`.
+  if (!isPgView(view)) throw new StorageMismatch({ type: "view", message: "expected a PgView" });
+  const config = getViewConfig(view);
   const columns = R.filterMap(config.selectedFields, (field) => {
     if (is(field, Column)) return Result.succeed({ name: field.name, decoder: field });
     if (is(field, SQL.Aliased)) {

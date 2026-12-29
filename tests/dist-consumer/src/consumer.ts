@@ -186,7 +186,12 @@ const derive = deriveColumnsWith(builders, { resolveReference: references.resolv
 
 export const book = pgTable(
   "book",
-  { id: uuid("id").primaryKey(), ...derive.fromFields(fields), ...timestamps() },
+  {
+    id: uuid("id").primaryKey(),
+    ...derive.fromFields(fields),
+    ...timestamps(),
+    timestamp: builders.timestamp("timestamp"),
+  },
   (t) => deriveFieldCheckConstraints(fields, "book")(t),
 );
 references.register(book);
@@ -389,7 +394,7 @@ export const filmOrder = resolveSortOrder({
   view: filmView,
   sort: [{ field: "title", direction: "desc" }],
 });
-export const bookOrder = chronologicalOrder({ view: { ...book, timestamp: book.createdAt } });
+export const bookOrder = chronologicalOrder({ view: book });
 export const sortRejected = Effect.fail(new UnsupportedSortError({ field: "x", allowed: [] }));
 
 // ── update ────────────────────────────────────────────────────────────────

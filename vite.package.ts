@@ -6,10 +6,7 @@
  * manifest, and keeps its own vitest block.
  */
 
-import { createRequire } from "node:module";
 // Evaluated by Vite in bare Node, before any Effect runtime exists.
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { dirname, join } from "node:path";
 import * as R from "effect/Record";
 import type { ViteUserConfig } from "vite-plus";
 import type { PackUserConfig } from "vite-plus/pack";
@@ -83,13 +80,6 @@ const entryName = (target: string): string =>
  * binary isn't on the package's `exports`, so it is found the way tsdown finds
  * one itself, through the package's own `lib/getExePath.js`.
  */
-const tsgoPath = (): string => {
-  const require = createRequire(import.meta.url);
-  const root = dirname(require.resolve("@typescript/native/package.json"));
-  const getExePath: () => string = require(join(root, "lib/getExePath.js")).default;
-  return getExePath();
-};
-
 /**
  * The `vp pack` config for a package: one entry per `publishConfig.exports`
  * subpath, named after its `dist/` path and built from the workspace export of
@@ -115,8 +105,10 @@ const packageBuild = (manifest: PackageManifest): PackUserConfig => ({
   // it, as `tsc`'s did), so the maps carry no copy of it.
   outputOptions: { sourcemapExcludeSources: true },
   dts: {
-    generator: "tsgo",
-    tsgo: { path: tsgoPath() },
+    // `tsrs` is the TypeScript 7 JS API (vite-plus pins tsrs@7.1.0); this
+    // repo's `typescript` is the TS6 JS API, which has no declaration-emit
+    // API, so the tsgo generator cannot resolve it here.
+    generator: "tsrs",
     tsconfig: "tsconfig.build.json",
     sourcemap: true,
   },
