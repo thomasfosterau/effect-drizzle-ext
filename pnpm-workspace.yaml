@@ -47,7 +47,7 @@ catalog:
   drizzle-kit: 1.0.0-rc.6
   "@enfect/oxlint": 0.10.0
   effect: 4.2.0
-  fallow: 3.48.0
+  fallow: 4.1.0
   # TypeScript 6/7 side by side: `typescript` is the TS6 JS API (bin `tsc6`)
   # for JS-API consumers; `@typescript/native` is TS7 (bin `tsc`), which
   # type-checks and emits declarations. Exact: its build must match
