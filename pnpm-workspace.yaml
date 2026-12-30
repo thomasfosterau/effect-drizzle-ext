@@ -23,7 +23,7 @@ catalog:
   # versions and fails `vp install` on others: move it with
   # `@typescript/native` and `vite-plus`, after checking the `components` table
   # in node_modules/@effect/tsgo/dist/effect-tsgo.cjs.
-  "@effect/tsgo": 0.73.4
+  "@effect/tsgo": 0.80.0
   "@effect/sql-pg": 4.2.0
   "@effect/vitest": 4.2.0
   "@effect/platform-node": 4.2.0
@@ -39,7 +39,7 @@ catalog:
   "@thomasfosterau/effect-jsonapi": ^0.22.2
   "@types/node": ^26.6.11
   # Must equal the vitest that vite-plus bundles (see `vitest` below).
-  "@vitest/coverage-istanbul": 5.1.1
+  "@vitest/coverage-istanbul": 5.1.2
   # The newest drizzle line; the peer range also takes rc.5, which CI's
   # `drizzle 1.0.0-rc.5` leg installs over this pin.
   drizzle-orm: 1.0.0-rc.6
@@ -53,13 +53,13 @@ catalog:
   # type-checks and emits declarations. Exact: its build must match
   # @effect/tsgo's.
   typescript: "npm:@typescript/typescript6@6.0.2"
-  "@typescript/native": "npm:typescript@7.0.2"
+  "@typescript/native": "npm:typescript@7.1.2"
   # `vite`, `vitest` and `@vitest/coverage-istanbul` must equal what vite-plus
   # itself depends on (`npm view vite-plus@<v> dependencies`); `vite` no longer
   # equals vite-plus.
-  vite-plus: 1.8.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest: 5.1.1
+  vite-plus: 1.12.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vitest: 5.1.2
 
 # Peer ranges the published packages declare.
 catalogs:

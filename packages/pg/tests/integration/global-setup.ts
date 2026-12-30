@@ -40,7 +40,6 @@ const setup = Effect.gen(function* () {
   }).pipe(Scope.provide(scope));
   // The worker forks read the URL from their inherited environment; only a
   // write to the process environment reaches them.
-  // @effect-diagnostics-next-line processEnvInEffect:off
   process.env.DATABASE_URL_TEST = Redacted.value(database.url);
   return scope;
 }).pipe(Effect.provide(NodeServices.layer));
