@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-drizzle-ext
 
+## 0.14.0
+
+### Minor Changes
+
+- [#376](https://github.com/thomasfosterau/effect-drizzle-ext/pull/376) [`b95450d`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/b95450dbeb774c0bd017e3a61e2630bc38f41218) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Accept `@thomasfosterau/effect-ext` 0.14 to 0.17. `Compile` fails with a `CompileError` whose new reason is `UnsupportedFilter` for a filter it has no SQL for, such as effect-ext 0.15's `relates` and `asAt`, instead of throwing.
+
 ## 0.13.3
 
 ### Patch Changes
