@@ -81,6 +81,9 @@ const whereSql = (current: Compile.Compiled) =>
 /** A filter over fields `Post` doesn't declare, as a decoded request could carry. */
 const raw = (expr: Query.Expr): Query.Filter<Post> => expr;
 
+/** A filter of a tag this module doesn't know, as a later effect-ext minor has. */
+const unknownFilter: Query.Expr = Object.assign(fields.contains("title", ""), { _tag: "Relate" });
+
 const failure = (query: Query.Query<Post>, options?: Compile.Options) =>
   Result.match(Compile.compile(query, target, options), {
     onSuccess: () => expect.unreachable("expected a CompileError"),
@@ -289,6 +292,10 @@ describe("Compile.compile", () => {
         Query.where(Query.make<Post>(), raw({ _tag: "In", field: "title", values: [{ at: 0 }] })),
       ),
     ).toMatchObject({ reason: "UnsupportedValue", path: "title" });
+    expect(failure(Query.where(Query.make<Post>(), Query.not(raw(unknownFilter))))).toMatchObject({
+      reason: "UnsupportedFilter",
+      path: "title",
+    });
     expect(failure(Query.make<Post>(), { tiebreak: ["nope"] })).toMatchObject({
       reason: "UnknownField",
     });

@@ -85,11 +85,18 @@ export interface Target {
 }
 
 /**
- * A field path or relationship name the target doesn't have, or a path that
- * names a whole nested struct where a value is needed.
+ * A field path or relationship name the target doesn't have, a path that names
+ * a whole nested struct where a value is needed, a value no column holds, or a
+ * filter this module has no SQL for (`Query`'s `relates` and `asAt`).
  */
 export class CompileError extends Schema.TaggedError<CompileError>()("CompileError", {
-  reason: Schema.Literals(["UnknownField", "UnknownRelationship", "NotAValue", "UnsupportedValue"]),
+  reason: Schema.Literals([
+    "UnknownField",
+    "UnknownRelationship",
+    "NotAValue",
+    "UnsupportedValue",
+    "UnsupportedFilter",
+  ]),
   path: Schema.String,
 }) {
   override get message(): string {
@@ -311,36 +318,42 @@ const filterSql = (
           onNonEmpty: (all) => sql`(${sql.join(all, conjunction ? sql` and ` : sql` or `)})`,
         }),
     );
-  return Match.valueTags(expr, {
-    All: () => Result.succeed(positive ? sql`true` : sql`false`),
-    Compare: ({ field, op, value }) =>
-      isValue(value)
-        ? withOperand(field, (operand) =>
-            leaf(compareSql(operand, op, value, context.encode), positive),
-          )
-        : fail("UnsupportedValue", field),
-    In: ({ field, values }) =>
-      Array.every(values, isValue)
-        ? withOperand(field, (operand) => leaf(inSql(operand, values, context.encode), positive))
-        : fail("UnsupportedValue", field),
-    Text: ({ field, op, value }) =>
-      withOperand(field, (operand) => leaf(textSql(operand, op, value), positive)),
-    Present: ({ field }) =>
-      withOperand(field, (operand) =>
-        positive ? sql`${operand.expression} is not null` : sql`${operand.expression} is null`,
-      ),
-    Exists: ({ relationship, filter }) =>
-      Result.flatMap(relationshipOf(context.target, relationship), (related) =>
-        Result.map(
-          filterSql(filter, { target: related.target, encode: context.encode }, true),
-          (inner) =>
-            sql`${sql.raw(positive ? "exists" : "not exists")} (select 1 from ${fromSql(related.from)} where ${related.on} and ${inner})`,
+  return Match.value(expr).pipe(
+    Match.tags({
+      All: () => Result.succeed(positive ? sql`true` : sql`false`),
+      Compare: ({ field, op, value }) =>
+        isValue(value)
+          ? withOperand(field, (operand) =>
+              leaf(compareSql(operand, op, value, context.encode), positive),
+            )
+          : fail("UnsupportedValue", field),
+      In: ({ field, values }) =>
+        Array.every(values, isValue)
+          ? withOperand(field, (operand) => leaf(inSql(operand, values, context.encode), positive))
+          : fail("UnsupportedValue", field),
+      Text: ({ field, op, value }) =>
+        withOperand(field, (operand) => leaf(textSql(operand, op, value), positive)),
+      Present: ({ field }) =>
+        withOperand(field, (operand) =>
+          positive ? sql`${operand.expression} is not null` : sql`${operand.expression} is null`,
         ),
-      ),
-    And: ({ filters }) => junction(filters, positive),
-    Or: ({ filters }) => junction(filters, !positive),
-    Not: ({ filter }) => filterSql(filter, context, !positive),
-  });
+      Exists: ({ relationship, filter }) =>
+        Result.flatMap(relationshipOf(context.target, relationship), (related) =>
+          Result.map(
+            filterSql(filter, { target: related.target, encode: context.encode }, true),
+            (inner) =>
+              sql`${sql.raw(positive ? "exists" : "not exists")} (select 1 from ${fromSql(related.from)} where ${related.on} and ${inner})`,
+          ),
+        ),
+      And: ({ filters }) => junction(filters, positive),
+      Or: ({ filters }) => junction(filters, !positive),
+      Not: ({ filter }) => filterSql(filter, context, !positive),
+    }),
+    // Later minors of effect-ext have filters the installed one may not.
+    Match.orElse((other: { readonly field?: string }) =>
+      fail("UnsupportedFilter", other.field ?? ""),
+    ),
+  );
 };
 
 /** One key of the order: an operand, its direction, and whether it can read `NULL`. */
