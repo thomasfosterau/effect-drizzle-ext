@@ -793,10 +793,9 @@ const renameAttributes = (
     type: string,
     attribute: string,
   ): boolean =>
-    Option.match(R.get(types, type), {
-      onNone: () => false,
-      onSome: (each) => Arr.some(each.attributes, (a) => a.name === attribute),
-    });
+    Option.exists(R.get(types, type), (each) =>
+      Arr.some(each.attributes, (a) => a.name === attribute),
+    );
   const issues = [
     ...Arr.map(
       repeatedKeys(triples, ([type, from]) => `${type}.${from}`),
@@ -863,10 +862,7 @@ const attributeHints = (
 const midState = (prev: ExtrasState, next: ExtrasState): ExtrasState => {
   const declaredFunctions = R.fromEntries(Arr.map(next.functions, (f) => [functionKey(f), f]));
   const functions = prev.functions.filter((f) =>
-    Option.match(R.get(declaredFunctions, functionKey(f)), {
-      onNone: () => false,
-      onSome: (declared) => replaceable(f, declared),
-    }),
+    Option.exists(R.get(declaredFunctions, functionKey(f)), (declared) => replaceable(f, declared)),
   );
   const kept = keysOf(functions, functionKey);
   const dropped = keysOf(

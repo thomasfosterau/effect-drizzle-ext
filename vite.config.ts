@@ -108,6 +108,13 @@ export default defineConfig({
       "typescript/no-generated-empty-object-type": "off",
     },
     overrides: [
+      // `getViewConfig` takes a `PgView`, which every view here is but which
+      // Drizzle's `View` doesn't say; and the consumer fixture passes a view's
+      // columns spread, as applications do.
+      {
+        files: ["packages/domain/src/Reads.ts", "tests/dist-consumer/src/consumer.ts"],
+        rules: { "typescript/no-unsafe-class-instance-assignment": "off" },
+      },
       {
         files: ["scripts/check-changesets.ts"],
         rules: {
