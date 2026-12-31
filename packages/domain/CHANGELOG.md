@@ -1,5 +1,14 @@
 # @thomasfosterau/effect-drizzle-ext-domain
 
+## 0.13.3
+
+### Patch Changes
+
+- [#373](https://github.com/thomasfosterau/effect-drizzle-ext/pull/373) [`408f1e7`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/408f1e7a109a3662b4d292135e874e5336406872) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+- Updated dependencies [[`408f1e7`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/408f1e7a109a3662b4d292135e874e5336406872)]:
+  - @thomasfosterau/effect-drizzle-ext@0.13.3
+  - @thomasfosterau/effect-drizzle-ext-pg@0.13.3
+
 ## 0.13.2
 
 ### Patch Changes
