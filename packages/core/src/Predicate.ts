@@ -7,11 +7,11 @@
  * @module Predicate
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 
 /**
  * The database's own clock, as a comparand: `now()` in SQL, the caller's
@@ -25,7 +25,7 @@ export interface Now {
 export const now: Now = { _tag: "Now" };
 
 /** Whether a comparand is {@link now}. */
-export const isNow = (value: Comparand): value is Now => P.isTagged(value, "Now");
+export const isNow = (value: Comparand): value is Now => Predicate.isTagged(value, "Now");
 
 /** A literal a column is compared with. `NULL` is never one: {@link isNull} names it. */
 export type Value = string | number | bigint | boolean | Date;
@@ -72,14 +72,14 @@ export interface Compare {
 export interface In {
   readonly _tag: "In";
   readonly column: string;
-  readonly values: Arr.NonEmptyReadonlyArray<Value>;
+  readonly values: Array.NonEmptyReadonlyArray<Value>;
 }
 
 /** `column NOT IN (…values)` over a non-empty literal list. A `NULL` column is unknown. */
 export interface NotIn {
   readonly _tag: "NotIn";
   readonly column: string;
-  readonly values: Arr.NonEmptyReadonlyArray<Value>;
+  readonly values: Array.NonEmptyReadonlyArray<Value>;
 }
 
 /**
@@ -103,27 +103,22 @@ export interface IsNull {
 /** Every member; no members is {@link Always}. */
 export interface And<Set> {
   readonly _tag: "And";
-  readonly members: ReadonlyArray<Predicate<Set>>;
+  readonly members: ReadonlyArray<FilterPredicate<Set>>;
 }
 
 /** Any member; no members is {@link Never}. */
 export interface Or<Set> {
   readonly _tag: "Or";
-  readonly members: ReadonlyArray<Predicate<Set>>;
+  readonly members: ReadonlyArray<FilterPredicate<Set>>;
 }
 
 /** The complement, in three-valued logic: `not(unknown)` is unknown. */
 export interface Not<Set> {
   readonly _tag: "Not";
-  readonly member: Predicate<Set>;
+  readonly member: FilterPredicate<Set>;
 }
 
-/**
- * A predicate over named columns. `Set` is what an {@link InSet} node carries:
- * a Drizzle subquery for `./Where`, a membership test for {@link evaluate},
- * `never` where there is none.
- */
-export type Predicate<Set = never> =
+type FilterPredicate<Set = never> =
   | Always
   | Never
   | Unknown
@@ -136,6 +131,15 @@ export type Predicate<Set = never> =
   | Or<Set>
   | Not<Set>;
 
+export type {
+  /**
+   * A predicate over named columns. `Set` is what an {@link InSet} node carries:
+   * a Drizzle subquery for `./Where`, a membership test for {@link evaluate},
+   * `never` where there is none.
+   */
+  FilterPredicate as Predicate,
+};
+
 /** Every row. */
 export const always: Always = { _tag: "Always" };
 
@@ -147,7 +151,8 @@ export const unknown: Unknown = { _tag: "Unknown" };
 
 /** `NaN`, or an invalid `Date`: a comparand with no place in any order. */
 export const isUnorderable = (value: Comparand): boolean =>
-  (P.isNumber(value) && Number.isNaN(value)) || (P.isDate(value) && Number.isNaN(value.getTime()));
+  (Predicate.isNumber(value) && Number.isNaN(value)) ||
+  (Predicate.isDate(value) && Number.isNaN(value.getTime()));
 
 const compareWith =
   (op: CompareOperator) =>
@@ -168,7 +173,7 @@ export const gt = compareWith("gt");
 export const gte = compareWith("gte");
 
 const boundedSet = (values: ReadonlyArray<Value>): Option.Option<ReadonlyArray<Value>> =>
-  values.length > MAX_SET_VALUES || Arr.some(values, isUnorderable)
+  values.length > MAX_SET_VALUES || Array.some(values, isUnorderable)
     ? Option.none()
     : Option.some(values);
 
@@ -180,7 +185,7 @@ export const isIn = (column: string, values: ReadonlyArray<Value>): In | Never |
   Option.match(boundedSet(values), {
     onNone: () => unknown,
     onSome: (bounded) =>
-      Arr.isReadonlyArrayNonEmpty(bounded) ? { _tag: "In", column, values: bounded } : never,
+      Array.isReadonlyArrayNonEmpty(bounded) ? { _tag: "In", column, values: bounded } : never,
   });
 
 /**
@@ -192,7 +197,7 @@ export const notIn = (column: string, values: ReadonlyArray<Value>): NotIn | Alw
   Option.match(boundedSet(values), {
     onNone: () => unknown,
     onSome: (bounded) =>
-      Arr.isReadonlyArrayNonEmpty(bounded) ? { _tag: "NotIn", column, values: bounded } : always,
+      Array.isReadonlyArrayNonEmpty(bounded) ? { _tag: "NotIn", column, values: bounded } : always,
   });
 
 /** `column` is a member of `set`. */
@@ -229,13 +234,21 @@ export const locale = (locales: ReadonlyArray<string>): In | Never | Unknown =>
  * whole {@link never}, {@link always} members drop out, one member stands
  * alone and none is {@link always}.
  */
-export const and = <Set = never>(...members: ReadonlyArray<Predicate<Set>>): Predicate<Set> => {
-  const flat = Arr.flatMap(members, (m) => (P.isTagged(m, "And") ? m.members : [m]));
-  if (Arr.some(flat, P.isTagged("Never"))) return never;
-  return collapse(Arr.filter(flat, P.not(P.isTagged("Always"))), always, (parts) => ({
-    _tag: "And",
-    members: parts,
-  }));
+export const and = <Set = never>(
+  ...members: ReadonlyArray<FilterPredicate<Set>>
+): FilterPredicate<Set> => {
+  const flat = Array.flatMap(members, (member) =>
+    Predicate.isTagged(member, "And") ? member.members : [member],
+  );
+  if (Array.some(flat, Predicate.isTagged("Never"))) return never;
+  return collapse(
+    Array.filter(flat, Predicate.not(Predicate.isTagged("Always"))),
+    always,
+    (parts) => ({
+      _tag: "And",
+      members: parts,
+    }),
+  );
 };
 
 /**
@@ -243,45 +256,53 @@ export const and = <Set = never>(...members: ReadonlyArray<Predicate<Set>>): Pre
  * whole {@link always}, {@link never} members drop out, one member stands
  * alone and none is {@link never}.
  */
-export const or = <Set = never>(...members: ReadonlyArray<Predicate<Set>>): Predicate<Set> => {
-  const flat = Arr.flatMap(members, (m) => (P.isTagged(m, "Or") ? m.members : [m]));
-  if (Arr.some(flat, P.isTagged("Always"))) return always;
-  return collapse(Arr.filter(flat, P.not(P.isTagged("Never"))), never, (parts) => ({
-    _tag: "Or",
-    members: parts,
-  }));
+export const or = <Set = never>(
+  ...members: ReadonlyArray<FilterPredicate<Set>>
+): FilterPredicate<Set> => {
+  const flat = Array.flatMap(members, (member) =>
+    Predicate.isTagged(member, "Or") ? member.members : [member],
+  );
+  if (Array.some(flat, Predicate.isTagged("Always"))) return always;
+  return collapse(
+    Array.filter(flat, Predicate.not(Predicate.isTagged("Never"))),
+    never,
+    (parts) => ({
+      _tag: "Or",
+      members: parts,
+    }),
+  );
 };
 
 /** The complement: swaps {@link always} and {@link never}, unwraps a double negation, keeps {@link unknown}. */
-export const not = <Set = never>(member: Predicate<Set>): Predicate<Set> =>
+export const not = <Set = never>(member: FilterPredicate<Set>): FilterPredicate<Set> =>
   Match.value(member).pipe(
-    Match.tag("Always", (): Predicate<Set> => never),
-    Match.tag("Never", (): Predicate<Set> => always),
-    Match.tag("Unknown", (): Predicate<Set> => unknown),
-    Match.tag("Not", (m) => m.member),
-    Match.orElse((m): Predicate<Set> => ({ _tag: "Not", member: m })),
+    Match.tag("Always", (): FilterPredicate<Set> => never),
+    Match.tag("Never", (): FilterPredicate<Set> => always),
+    Match.tag("Unknown", (): FilterPredicate<Set> => unknown),
+    Match.tag("Not", (match) => match.member),
+    Match.orElse((match): FilterPredicate<Set> => ({ _tag: "Not", member: match })),
   );
 
 const collapse = <Set>(
-  parts: ReadonlyArray<Predicate<Set>>,
-  identity: Predicate<Set>,
-  combine: (parts: Arr.NonEmptyReadonlyArray<Predicate<Set>>) => Predicate<Set>,
-): Predicate<Set> =>
-  Arr.match(parts, {
+  parts: ReadonlyArray<FilterPredicate<Set>>,
+  identity: FilterPredicate<Set>,
+  combine: (parts: Array.NonEmptyReadonlyArray<FilterPredicate<Set>>) => FilterPredicate<Set>,
+): FilterPredicate<Set> =>
+  Array.match(parts, {
     onEmpty: () => identity,
     onNonEmpty: (nonEmpty) =>
-      Arr.isReadonlyArrayNonEmpty(Arr.tailNonEmpty(nonEmpty))
+      Array.isReadonlyArrayNonEmpty(Array.tailNonEmpty(nonEmpty))
         ? combine(nonEmpty)
-        : Arr.headNonEmpty(nonEmpty),
+        : Array.headNonEmpty(nonEmpty),
   });
 
 /** Every column a predicate names, once each, in first-seen order. */
-export const columns = <Set>(predicate: Predicate<Set>): ReadonlyArray<string> => {
-  const walk = (p: Predicate<Set>): ReadonlyArray<string> =>
-    Match.value(p).pipe(
+export const columns = <Set>(predicate: FilterPredicate<Set>): ReadonlyArray<string> => {
+  const walk = (filterPredicate: FilterPredicate<Set>): ReadonlyArray<string> =>
+    Match.value(filterPredicate).pipe(
       Match.tags({
-        And: ({ members }) => Arr.flatMap(members, walk),
-        Or: ({ members }) => Arr.flatMap(members, walk),
+        And: ({ members }) => Array.flatMap(members, walk),
+        Or: ({ members }) => Array.flatMap(members, walk),
         Not: ({ member }) => walk(member),
         Compare: ({ column }) => [column],
         In: ({ column }) => [column],
@@ -291,25 +312,31 @@ export const columns = <Set>(predicate: Predicate<Set>): ReadonlyArray<string> =
       }),
       Match.orElse(() => []),
     );
-  return Arr.dedupe(walk(predicate));
+  return Array.dedupe(walk(predicate));
 };
 
 /** Replace every {@link InSet}'s set. */
-export const mapSets = <A, B>(predicate: Predicate<A>, f: (set: A) => B): Predicate<B> =>
+export const mapSets = <A, B>(
+  predicate: FilterPredicate<A>,
+  transform: (set: A) => B,
+): FilterPredicate<B> =>
   Match.value(predicate).pipe(
     Match.tags({
-      InSet: (node): Predicate<B> => ({ ...node, set: f(node.set) }),
-      And: ({ members }): Predicate<B> => ({
+      InSet: (node): FilterPredicate<B> => ({ ...node, set: transform(node.set) }),
+      And: ({ members }): FilterPredicate<B> => ({
         _tag: "And",
-        members: Arr.map(members, (m) => mapSets(m, f)),
+        members: Array.map(members, (member) => mapSets(member, transform)),
       }),
-      Or: ({ members }): Predicate<B> => ({
+      Or: ({ members }): FilterPredicate<B> => ({
         _tag: "Or",
-        members: Arr.map(members, (m) => mapSets(m, f)),
+        members: Array.map(members, (member) => mapSets(member, transform)),
       }),
-      Not: ({ member }): Predicate<B> => ({ _tag: "Not", member: mapSets(member, f) }),
+      Not: ({ member }): FilterPredicate<B> => ({
+        _tag: "Not",
+        member: mapSets(member, transform),
+      }),
     }),
-    Match.orElse((node): Predicate<B> => node),
+    Match.orElse((node): FilterPredicate<B> => node),
   );
 
 // ── In memory ─────────────────────────
@@ -331,32 +358,32 @@ type Truth = Option.Option<boolean>;
 const unknownTruth: Truth = Option.none();
 
 const kleeneAnd = (values: ReadonlyArray<Truth>): Truth =>
-  Arr.some(values, (v) => Option.contains(v, false))
+  Array.some(values, (value) => Option.contains(value, false))
     ? Option.some(false)
-    : Arr.some(values, Option.isNone)
+    : Array.some(values, Option.isNone)
       ? unknownTruth
       : Option.some(true);
 
 const kleeneOr = (values: ReadonlyArray<Truth>): Truth =>
-  Arr.some(values, (v) => Option.contains(v, true))
+  Array.some(values, (value) => Option.contains(value, true))
     ? Option.some(true)
-    : Arr.some(values, Option.isNone)
+    : Array.some(values, Option.isNone)
       ? unknownTruth
       : Option.some(false);
 
 /** A value's place in an order: strings by code point, instants by time, everything else as is. */
 const orderKey = (value: Value): string | number | bigint | boolean =>
-  P.isDate(value) ? value.getTime() : value;
+  Predicate.isDate(value) ? value.getTime() : value;
 
 const codePoints = (text: string): ReadonlyArray<number> =>
-  Arr.map(Array.from(text), (char) => char.codePointAt(0) ?? 0);
+  Array.map(globalThis.Array.from(text), (char) => char.codePointAt(0) ?? 0);
 
-const byCodePoint = (a: string, b: string): number => {
-  const left = codePoints(a);
-  const right = codePoints(b);
+const byCodePoint = (first: string, second: string): number => {
+  const left = codePoints(first);
+  const right = codePoints(second);
   return Option.getOrElse(
-    Arr.findFirst(
-      Arr.zipWith(left, right, (x, y) => x - y),
+    Array.findFirst(
+      Array.zipWith(left, right, (xValue, yValue) => xValue - yValue),
       (delta) => delta !== 0,
     ),
     () => left.length - right.length,
@@ -364,14 +391,25 @@ const byCodePoint = (a: string, b: string): number => {
 };
 
 /** `a` against `b`, or none when they are not of one type. */
-const compareValues = (a: Value, b: Value): Option.Option<number> => {
-  const x = orderKey(a);
-  const y = orderKey(b);
-  if (P.isString(x) && P.isString(y)) return Option.some(byCodePoint(x, y));
-  if ((P.isNumber(x) || P.isBigInt(x)) && (P.isNumber(y) || P.isBigInt(y))) {
-    return Option.some(x < y ? -1 : x > y ? 1 : 0);
+const compareValues = (left: Value, right: Value): Option.Option<number> => {
+  const firstOrderKeyResult = orderKey(left);
+  const secondOrderKeyResult = orderKey(right);
+  if (Predicate.isString(firstOrderKeyResult) && Predicate.isString(secondOrderKeyResult))
+    return Option.some(byCodePoint(firstOrderKeyResult, secondOrderKeyResult));
+  if (
+    (Predicate.isNumber(firstOrderKeyResult) || Predicate.isBigInt(firstOrderKeyResult)) &&
+    (Predicate.isNumber(secondOrderKeyResult) || Predicate.isBigInt(secondOrderKeyResult))
+  ) {
+    return Option.some(
+      firstOrderKeyResult < secondOrderKeyResult
+        ? -1
+        : firstOrderKeyResult > secondOrderKeyResult
+          ? 1
+          : 0,
+    );
   }
-  if (P.isBoolean(x) && P.isBoolean(y)) return Option.some(Number(x) - Number(y));
+  if (Predicate.isBoolean(firstOrderKeyResult) && Predicate.isBoolean(secondOrderKeyResult))
+    return Option.some(Number(firstOrderKeyResult) - Number(secondOrderKeyResult));
   return Option.none();
 };
 
@@ -393,38 +431,42 @@ const holds = (op: CompareOperator, order: number): boolean =>
  * A comparison across types (a string column against a number) is unknown.
  */
 export const evaluate = <Set>(
-  predicate: Predicate<Set>,
+  predicate: FilterPredicate<Set>,
   row: Row,
   context: EvaluateContext<Set>,
 ): boolean => Option.contains(truth(predicate, row, context), true);
 
 const within = (value: Value, values: ReadonlyArray<Value>): boolean =>
-  Arr.some(values, (v) => Option.contains(compareValues(value, v), 0));
+  Array.some(values, (innerValue) => Option.contains(compareValues(value, innerValue), 0));
 
-const truth = <Set>(predicate: Predicate<Set>, row: Row, context: EvaluateContext<Set>): Truth => {
+const truth = <Set>(
+  predicate: FilterPredicate<Set>,
+  row: Row,
+  context: EvaluateContext<Set>,
+): Truth => {
   const cell = (column: string): Option.Option<Value> =>
-    Option.flatMap(R.get(row, column), Option.fromNullOr);
+    Option.flatMap(Record.get(row, column), Option.fromNullOr);
   return Match.value(predicate).pipe(
     Match.tagsExhaustive({
       Always: (): Truth => Option.some(true),
       Never: (): Truth => Option.some(false),
       Unknown: (): Truth => unknownTruth,
       Compare: ({ op, column, value }) =>
-        Option.flatMap(cell(column), (v) =>
-          Option.map(compareValues(v, isNow(value) ? context.now : value), (order) =>
+        Option.flatMap(cell(column), (innerValue) =>
+          Option.map(compareValues(innerValue, isNow(value) ? context.now : value), (order) =>
             holds(op, order),
           ),
         ),
-      In: ({ column, values }) => Option.map(cell(column), (v) => within(v, values)),
-      NotIn: ({ column, values }) => Option.map(cell(column), (v) => !within(v, values)),
+      In: ({ column, values }) => Option.map(cell(column), (value) => within(value, values)),
+      NotIn: ({ column, values }) => Option.map(cell(column), (value) => !within(value, values)),
       InSet: ({ column, set, negated }) =>
         Option.match(cell(column), {
           onNone: (): Truth => (negated ? Option.some(true) : unknownTruth),
-          onSome: (v) => Option.some(context.member(set, v) !== negated),
+          onSome: (value) => Option.some(context.member(set, value) !== negated),
         }),
       IsNull: ({ column }) => Option.some(Option.isNone(cell(column))),
-      And: ({ members }) => kleeneAnd(Arr.map(members, (m) => truth(m, row, context))),
-      Or: ({ members }) => kleeneOr(Arr.map(members, (m) => truth(m, row, context))),
+      And: ({ members }) => kleeneAnd(Array.map(members, (member) => truth(member, row, context))),
+      Or: ({ members }) => kleeneOr(Array.map(members, (member) => truth(member, row, context))),
       Not: ({ member }) => Option.map(truth(member, row, context), (inner) => !inner),
     }),
   );

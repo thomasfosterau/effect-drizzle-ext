@@ -7,12 +7,12 @@
  * @module QueryFunctions
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Effectable from "effect/Effectable";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { DatabaseServices, ReadSurface } from "./Database.ts";
 
@@ -62,11 +62,11 @@ const Replay = Data.taggedEnum<Replay>();
 type Method = (this: unknown, ...args: ReadonlyArray<unknown>) => unknown;
 
 /** Narrows a replayed member to something callable. */
-const isMethod = (value: unknown): value is Method => P.isFunction(value);
+const isMethod = (value: unknown): value is Method => Predicate.isFunction(value);
 
 /** Renders a recorded chain for an error message: `select(…).from(…)`. */
 const renderChain = (steps: ReadonlyArray<Step>): string =>
-  Arr.reduce(steps, "", (path, step) =>
+  Array.reduce(steps, "", (path, step) =>
     Step.$match(step, {
       Get: ({ key }) => (path === "" ? key : `${path}.${key}`),
       Call: () => `${path}(…)`,
@@ -80,16 +80,16 @@ const advance = (steps: ReadonlyArray<Step>) => (state: Replay, step: Step, inde
     At: ({ value, receiver }) =>
       Step.$match(step, {
         Get: ({ key }) =>
-          P.hasProperty(value, key)
+          Predicate.hasProperty(value, key)
             ? Replay.At({ value: value[key], receiver: value })
             : Replay.Broken({
-                reason: `${renderChain(Arr.take(steps, index + 1))} is not a member of the handle`,
+                reason: `${renderChain(Array.take(steps, index + 1))} is not a member of the handle`,
               }),
         Call: ({ args }) =>
           isMethod(value)
             ? Replay.At({ value: value.call(receiver, ...args), receiver: undefined })
             : Replay.Broken({
-                reason: `${renderChain(Arr.take(steps, index))} is not a function on the handle`,
+                reason: `${renderChain(Array.take(steps, index))} is not a function on the handle`,
               }),
       }),
   });
@@ -100,7 +100,7 @@ const advance = (steps: ReadonlyArray<Step>) => (state: Replay, step: Step, inde
  * expects.
  */
 const replay = <Handle>(handle: Handle, steps: ReadonlyArray<Step>): Replay =>
-  Arr.reduce(steps, Replay.At({ value: handle, receiver: undefined }), advance(steps));
+  Array.reduce(steps, Replay.At({ value: handle, receiver: undefined }), advance(steps));
 
 /** The recording behind each deferred query, keyed by the proxy a caller holds. */
 const recordings = new WeakMap<object, ReadonlyArray<Step>>();
@@ -124,16 +124,16 @@ const TARGET = (): undefined => undefined;
  */
 const makeRecorder = <Proto extends object>(proto: Proto) => {
   const record = (steps: ReadonlyArray<Step>): typeof TARGET => {
-    const called = Arr.some(steps, Step.$is("Call"));
+    const called = Array.some(steps, Step.$is("Call"));
     const proxy = new Proxy(TARGET, {
       getPrototypeOf: () => proto,
       has: (_target, key) => key in proto,
       get: (_target, key) => {
-        if (P.isSymbol(key) || key.startsWith("~") || key in proto) {
-          return P.hasProperty(proto, key) ? proto[key] : undefined;
+        if (Predicate.isSymbol(key) || key.startsWith("~") || key in proto) {
+          return Predicate.hasProperty(proto, key) ? proto[key] : undefined;
         }
         if (key === "then") return undefined;
-        if (called && Arr.contains(SYNCHRONOUS_MEMBERS, key)) {
+        if (called && Array.contains(SYNCHRONOUS_MEMBERS, key)) {
           throw new DeferredQueryError({
             message: `${renderChain(steps)}.${key} needs a real builder; a deferred query has no handle until it is yielded. Build subqueries and SQL with Drizzle's QueryBuilder or the handle itself.`,
           });

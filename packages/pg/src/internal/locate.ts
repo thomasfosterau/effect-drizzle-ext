@@ -12,9 +12,9 @@ import { findPgError, type PgErrorFacts } from "@thomasfosterau/effect-drizzle-e
 import { getTableColumns, is } from "drizzle-orm";
 import { getTableConfig, IndexedColumn, type PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 
 /** Every column of a Drizzle table, as a union. */
 export type ColumnOf<Table extends PgTable> = Table["_"]["columns"][keyof Table["_"]["columns"]];
@@ -55,7 +55,7 @@ export type PgErrorLocation<Relations extends AnyRelations> = {
 const DEFAULT_SCHEMA = "public";
 
 /** A lookup table keyed by a Postgres identifier. */
-type ByName<A> = R.ReadonlyRecord<string, A>;
+type ByName<A> = Record.ReadonlyRecord<string, A>;
 
 /** One declared table, with what the lookup needs precomputed. */
 interface TableEntry {
@@ -69,12 +69,12 @@ interface TableEntry {
 
 /** The names of a list of Drizzle columns. */
 const columnNames = (columns: ReadonlyArray<{ readonly name: string }>): ReadonlyArray<string> =>
-  Arr.map(columns, (column) => column.name);
+  Array.map(columns, (column) => column.name);
 
 /** The column names an index lists, skipping SQL expressions. */
 const indexColumnNames = (columns: ReadonlyArray<unknown>): ReadonlyArray<string> =>
-  Arr.map(
-    Arr.filter(columns, (column) => column instanceof IndexedColumn),
+  Array.map(
+    Array.filter(columns, (column) => column instanceof IndexedColumn),
     (column) => column.name,
   );
 
@@ -106,14 +106,14 @@ const namedConstraints = (table: PgTable): ByName<ReadonlyArray<string>> => {
   const config = getTableConfig(table);
   const prefix = (columns: ReadonlyArray<string>) => `${config.name}_${columns.join("_")}`;
   const pairs: ReadonlyArray<NamedColumns> = [
-    ...Arr.map(config.primaryKeys, (pk): NamedColumns => [
+    ...Array.map(config.primaryKeys, (pk): NamedColumns => [
       candidateNames(
         Option.filter(Option.fromNullishOr(pk.name), () => pk.isNameExplicit),
         [`${config.name}_pkey`, pk.getName()],
       ),
       columnNames(pk.columns),
     ]),
-    ...Arr.map(config.foreignKeys, (fk): NamedColumns => {
+    ...Array.map(config.foreignKeys, (fk): NamedColumns => {
       const { columns, foreignColumns, foreignTable } = fk.reference();
       const own = columnNames(columns);
       const kit = `${prefix(own)}_${getTableConfig(foreignTable).name}_${columnNames(foreignColumns).join("_")}_fkey`;
@@ -126,7 +126,7 @@ const namedConstraints = (table: PgTable): ByName<ReadonlyArray<string>> => {
         own,
       ];
     }),
-    ...Arr.map(config.uniqueConstraints, (unique): NamedColumns => {
+    ...Array.map(config.uniqueConstraints, (unique): NamedColumns => {
       const own = columnNames(unique.columns);
       return [
         candidateNames(Option.fromNullishOr(unique.getName()), [
@@ -136,14 +136,14 @@ const namedConstraints = (table: PgTable): ByName<ReadonlyArray<string>> => {
         own,
       ];
     }),
-    ...Arr.map(
-      Arr.filter(config.indexes, (index) => index.config.unique && index.isNameExplicit),
+    ...Array.map(
+      Array.filter(config.indexes, (index) => index.config.unique && index.isNameExplicit),
       (index): NamedColumns => [
-        Arr.fromOption(Option.fromNullishOr(index.config.name)),
+        Array.fromOption(Option.fromNullishOr(index.config.name)),
         indexColumnNames(index.config.columns),
       ],
     ),
-    ...Arr.flatMap(config.columns, (column): ReadonlyArray<NamedColumns> => [
+    ...Array.flatMap(config.columns, (column): ReadonlyArray<NamedColumns> => [
       ...(column.primary ? [[[`${config.name}_pkey`], [column.name]] as const] : []),
       ...(column.isUnique
         ? [
@@ -158,9 +158,9 @@ const namedConstraints = (table: PgTable): ByName<ReadonlyArray<string>> => {
         : []),
     ]),
   ];
-  return R.fromEntries(
-    Arr.flatMap(pairs, ([names, columns]) =>
-      Arr.map(names, (name) => [name.slice(0, MAX_IDENTIFIER_LENGTH), columns] as const),
+  return Record.fromEntries(
+    Array.flatMap(pairs, ([names, columns]) =>
+      Array.map(names, (name) => [name.slice(0, MAX_IDENTIFIER_LENGTH), columns] as const),
     ),
   );
 };
@@ -178,8 +178,8 @@ const tableEntry = (key: string, table: PgTable): TableEntry => {
     table,
     name,
     schema: Option.fromNullishOr(schema),
-    columnsByName: R.fromEntries(
-      Arr.map(R.values(columns), (column) => [column.name, column] as const),
+    columnsByName: Record.fromEntries(
+      Array.map(Record.values(columns), (column) => [column.name, column] as const),
     ),
     constraints: namedConstraints(table),
   };
@@ -187,8 +187,8 @@ const tableEntry = (key: string, table: PgTable): TableEntry => {
 
 /** The tables of a relations graph, with their lookups. */
 const tableEntries = (relations: AnyRelations): ReadonlyArray<TableEntry> =>
-  Arr.flatMap(R.toEntries(relations), ([key, config]) =>
-    Arr.fromOption(Option.map(pgTableOf(config), (table) => tableEntry(key, table))),
+  Array.flatMap(Record.toEntries(relations), ([key, config]) =>
+    Array.fromOption(Option.map(pgTableOf(config), (table) => tableEntry(key, table))),
   );
 
 /**
@@ -223,7 +223,7 @@ const detailColumnNames = (detail: Option.Option<string>): ReadonlyArray<string>
     Option.flatMap(detail, (line) => Option.fromNullishOr(KEY_COLUMNS.exec(line)?.[1])),
     {
       onNone: () => [],
-      onSome: (list) => Arr.map(list.split(", "), (name) => unquote(name.trim())),
+      onSome: (list) => Array.map(list.split(", "), (name) => unquote(name.trim())),
     },
   );
 
@@ -241,7 +241,7 @@ const faultColumnNames = (entry: TableEntry, facts: PgErrorFacts): ReadonlyArray
     onSome: (column) => [column],
     onNone: () =>
       Option.getOrElse(
-        Option.flatMap(facts.constraint, (name) => R.get(entry.constraints, name)),
+        Option.flatMap(facts.constraint, (name) => Record.get(entry.constraints, name)),
         () => (facts.code === UNIQUE_VIOLATION ? detailColumnNames(facts.detail) : []),
       ),
   });
@@ -253,8 +253,8 @@ const locationIn = (
 ): PgErrorTableLocation<string, PgTable> => ({
   key: entry.key,
   table: entry.table,
-  columns: Arr.flatMap(faultColumnNames(entry, facts), (name) =>
-    Arr.fromOption(R.get(entry.columnsByName, name)),
+  columns: Array.flatMap(faultColumnNames(entry, facts), (name) =>
+    Array.fromOption(Record.get(entry.columnsByName, name)),
   ),
 });
 
@@ -270,7 +270,7 @@ export const errorLocator = <Relations extends AnyRelations>(
     Option.flatMap(findPgError(cause), (facts) =>
       Option.flatMap(facts.table, (tableName) =>
         Option.map(
-          Arr.findFirst(entries, (entry) => isNamedBy(entry, facts, tableName)),
+          Array.findFirst(entries, (entry) => isNamedBy(entry, facts, tableName)),
           // SAFETY: `entry` was built from `relations[entry.key].table` and
           // every column came from that table's own columns, so this is the
           // `PgErrorTableLocation` of `entry.key`; the mapped union can't be

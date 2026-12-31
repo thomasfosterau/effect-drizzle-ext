@@ -83,9 +83,9 @@ describe("combineFilters", () => {
   });
 
   it("ANDs several defined filters and drops the undefined ones", () => {
-    const a = eq(table.name, "a");
-    const b = eq(table.name, "b");
-    const combined = combineFilters(a, undefined, b);
+    const firstSql = eq(table.name, "a");
+    const secondSql = eq(table.name, "b");
+    const combined = combineFilters(firstSql, undefined, secondSql);
     expect(combined).toBeDefined();
     const rendered = dialect.sqlToQuery(defined(combined));
     expect(rendered.sql).toContain(" and ");

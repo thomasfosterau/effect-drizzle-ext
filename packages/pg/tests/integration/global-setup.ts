@@ -38,6 +38,7 @@ const setup = Effect.gen(function* () {
     dbNamePrefix: "effect_drizzle_ext",
     image: CONTAINER_IMAGE,
   }).pipe(Scope.provide(scope));
+
   // The worker forks read the URL from their inherited environment; only a
   // write to the process environment reaches them.
   process.env.DATABASE_URL_TEST = Redacted.value(database.url);

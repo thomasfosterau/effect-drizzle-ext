@@ -68,6 +68,7 @@ const rowsIn = Effect.fn("chain.rowsIn")(function* (table: string) {
   const result = yield* tx.execute<{ readonly n: string }>(
     sql.raw(`SELECT count(*) AS n FROM ontology.${table} WHERE id = '${ID}'`),
   );
+
   return Number(result.rows[0]?.n ?? 0);
 });
 
@@ -507,6 +508,7 @@ integrationLayer(database)((it) => {
               });
               yield* Deferred.succeed(wrote, undefined);
               yield* Deferred.await(release);
+
               return written;
             }),
           ),
@@ -702,6 +704,7 @@ integrationLayer(database)((it) => {
     const personRows = Effect.fn("chain.personRows")(function* () {
       const tx = yield* CurrentTransaction;
       const rows = yield* tx.select().from(personView).orderBy(personView.id);
+
       return rows.map((row) => [row.id, row.version, row.wikidataId] as const);
     });
 

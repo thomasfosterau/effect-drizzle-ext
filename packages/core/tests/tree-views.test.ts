@@ -9,11 +9,11 @@ import {
   text,
   type PgView,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Order from "effect/Order";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { DerivationError, type ColumnBuilders } from "../src/Derive.ts";
@@ -23,11 +23,11 @@ import { bfoTree, frbrTree } from "./fixtures/trees.ts";
 
 /** A key the fixture itself declares, so absence means the fixture is wrong. */
 const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
-  Option.getOrElse(R.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
+  Option.getOrElse(Record.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
 
 const builders = {
-  text: (c: string) => text(c),
-  integer: (c: string) => integer(c),
+  text: (character: string) => text(character),
+  integer: (character: string) => integer(character),
 } satisfies ColumnBuilders<"text" | "integer">;
 
 const schema = pgSchema("ontology");
@@ -44,7 +44,7 @@ const frbrViews = makeTreeViews(frbrTree, frbrTables, {
   branches: { work: true, agent: true },
 });
 
-const keysOf = (view: PgView) => R.keys(getViewConfig(view).selectedFields);
+const keysOf = (view: PgView) => Record.keys(getViewConfig(view).selectedFields);
 const sqlOf = (view: PgView) => {
   const { query } = getViewConfig(view);
   return query === undefined ? "" : dialect.sqlToQuery(query).sql;
@@ -52,7 +52,7 @@ const sqlOf = (view: PgView) => {
 
 describe("makeTreeViews: leaf views", () => {
   it("names one view per leaf, in declaration order", () => {
-    expect(R.keys(frbrViews.leaves)).toEqual([
+    expect(Record.keys(frbrViews.leaves)).toEqual([
       "book",
       "essay",
       "edition",
@@ -120,7 +120,7 @@ describe("makeTreeViews: leaf views", () => {
   });
 
   it("throws DerivationError for a fenced name that is not a marker level", () => {
-    Arr.forEach(["nope", "book"], (name) => {
+    Array.forEach(["nope", "book"], (name) => {
       expect(() => makeTreeViews(frbrTree, frbrTables, { schema, fenced: [name] })).toThrow(
         DerivationError,
       );
@@ -151,7 +151,7 @@ describe("makeTreeViews: leaf views", () => {
   });
 
   it("reads base tables only, never another view", () => {
-    Arr.forEach(R.values(frbrViews.leaves), (view) => {
+    Array.forEach(Record.values(frbrViews.leaves), (view) => {
       expect(sqlOf(view)).not.toMatch(/_view"/);
     });
   });
@@ -185,7 +185,7 @@ describe("makeTreeViews: leaf views", () => {
       "timestamp",
       "createdAt",
     ]);
-    expect(R.keys(views.branches)).toEqual([]);
+    expect(Record.keys(views.branches)).toEqual([]);
   });
 });
 
@@ -464,9 +464,9 @@ describe("makeTreeViews: branch views", () => {
     );
     expect(query).toContain(" else false end");
     // Leaves in declaration order.
-    const arms = Arr.map(["plant", "bed", "document"], (leaf) => query.indexOf(`when '${leaf}'`));
-    expect(arms).toEqual(Arr.sort(arms, Order.Number));
-    expect(Arr.every(arms, (i) => i > 0)).toBe(true);
+    const arms = Array.map(["plant", "bed", "document"], (leaf) => query.indexOf(`when '${leaf}'`));
+    expect(arms).toEqual(Array.sort(arms, Order.Number));
+    expect(Array.every(arms, (arm) => arm > 0)).toBe(true);
     // A nested branch INNER JOINs the levels above it and drives from its own.
     const nested = sqlOf(views.branches.independent_continuant);
     expect(nested).toContain(`from "ontology"."independent_continuant_version" inner join`);
@@ -504,7 +504,7 @@ describe("makeTreeViews: a leaf with children", () => {
 
   it("gets a leaf view, and an arm in the branch view above it", () => {
     const views = makeTreeViews(tree, tables, { schema, branches: { realm: true } });
-    expect(R.keys(views.leaves)).toEqual(["party", "member"]);
+    expect(Record.keys(views.leaves)).toEqual(["party", "member"]);
     expect(keysOf(views.leaves.party)).toEqual([
       "id",
       "version",

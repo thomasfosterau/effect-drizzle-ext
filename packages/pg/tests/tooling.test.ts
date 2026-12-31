@@ -56,6 +56,7 @@ const fixtureChain = Effect.fn("fixtureChain")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped();
   yield* copyFixtureChain(FIXTURE_MIGRATIONS, dir);
+
   return dir;
 });
 
@@ -160,7 +161,7 @@ describe("checkDagIntegrity", () => {
       entry("2_c", "c", "a"),
       entry("3_d", "d", "b", "c"),
     ];
-    expect(findHeads(entries).map((e) => e.dir)).toEqual(["3_d"]);
+    expect(findHeads(entries).map((head) => head.dir)).toEqual(["3_d"]);
     expect(checkDagIntegrity(entries)).toEqual([]);
   });
 
@@ -359,7 +360,7 @@ describe("view definition parsing", () => {
   ]);
 
   it("reads schema-qualified, public and materialized views", () => {
-    expect(views.map((v) => `${v.schema}.${v.name}`)).toEqual([
+    expect(views.map((view) => `${view.schema}.${view.name}`)).toEqual([
       "app.a_view",
       "public.b_view",
       "app.c_view",
@@ -367,13 +368,18 @@ describe("view definition parsing", () => {
   });
 
   it("matches quoted and bare qualified references, never an unqualified alias", () => {
-    const [a, b, c] = views;
-    assert(a !== undefined && b !== undefined && c !== undefined, "three views");
-    expect(referencesView(b, a)).toBe(true);
-    expect(referencesView(c, a)).toBe(false);
-    expect(referencesView(a, a)).toBe(false);
-    expect(findViewEdges(views).map((e) => `${e.from.name}->${e.to.name}`)).toEqual([
-      "b_view->a_view",
-    ]);
+    const [firstViewDefinition, secondViewDefinition, thirdViewDefinition] = views;
+    assert(
+      firstViewDefinition !== undefined &&
+        secondViewDefinition !== undefined &&
+        thirdViewDefinition !== undefined,
+      "three views",
+    );
+    expect(referencesView(secondViewDefinition, firstViewDefinition)).toBe(true);
+    expect(referencesView(thirdViewDefinition, firstViewDefinition)).toBe(false);
+    expect(referencesView(firstViewDefinition, firstViewDefinition)).toBe(false);
+    expect(
+      findViewEdges(views).map((viewEdge) => `${viewEdge.from.name}->${viewEdge.to.name}`),
+    ).toEqual(["b_view->a_view"]);
   });
 });

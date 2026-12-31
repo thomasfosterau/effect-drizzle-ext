@@ -7,7 +7,7 @@
 import type { Entry } from "@thomasfosterau/effect-domain/Outbox";
 import { Outbox } from "@thomasfosterau/effect-domain/Outbox";
 import type * as PgOutbox from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -31,7 +31,7 @@ export const streamOf = (entry: Pick<Entry, "aggregate" | "id">): string =>
  * The rows for one outbox entry, its events in order.
  */
 export const rowsOf = (entry: Entry): ReadonlyArray<PgOutbox.OutboxEvent> =>
-  Arr.map(entry.events, (event, eventIndex) => ({
+  Array.map(entry.events, (event, eventIndex) => ({
     stream: streamOf(entry),
     streamVersion: entry.version,
     eventIndex,

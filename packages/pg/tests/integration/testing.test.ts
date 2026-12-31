@@ -63,12 +63,13 @@ const probeRows = Effect.fn("probe.rows")(function* (table: string) {
     sql`SELECT n FROM ${sql.identifier(table)} ORDER BY n`,
     Schema.Struct({ n: Schema.Finite }),
   );
+
   return rows.map((row) => Number(row.n));
 });
 
-const insertProbe = Effect.fn("probe.insert")(function* (table: string, n: number) {
+const insertProbe = Effect.fn("probe.insert")(function* (table: string, count: number) {
   const tx = yield* CurrentTransaction;
-  yield* tx.execute(sql`INSERT INTO ${sql.identifier(table)} (n) VALUES (${n})`);
+  yield* tx.execute(sql`INSERT INTO ${sql.identifier(table)} (n) VALUES (${count})`);
 });
 
 const EFFECT_PROBE = "rollback_probe_effect";

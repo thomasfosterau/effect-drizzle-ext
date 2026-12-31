@@ -8,7 +8,7 @@
  */
 
 import type { AnyRelations } from "drizzle-orm/relations";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -18,9 +18,9 @@ import * as Layer from "effect/Layer";
 import type * as ManagedRuntime from "effect/ManagedRuntime";
 import * as MutableRef from "effect/MutableRef";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type * as Redacted from "effect/Redacted";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { isSqlError, type SqlError } from "effect/sql/SqlError";
@@ -147,8 +147,8 @@ interface RollbackSignal {
 
 const rollback: RollbackSignal = { _tag: ROLLBACK_TAG };
 
-const isRollback = (u: unknown): u is RollbackSignal =>
-  P.isObjectOrArray(u) && P.isTagged(u, ROLLBACK_TAG);
+const isRollback = (input: unknown): input is RollbackSignal =>
+  Predicate.isObjectOrArray(input) && Predicate.isTagged(input, ROLLBACK_TAG);
 
 /**
  * Whether a captured failure cause carries the rollback sentinel.
@@ -163,11 +163,13 @@ const causeContainsRollback = (cause: unknown): boolean =>
 
 /** The depth-first walk behind {@link causeContainsRollback}, visiting each node once. */
 const containsRollback = (cause: unknown, seen: WeakSet<object>): boolean => {
-  if (!P.isObjectOrArray(cause) || seen.has(cause)) return false;
+  if (!Predicate.isObjectOrArray(cause) || seen.has(cause)) return false;
   seen.add(cause);
   return (
     isRollback(cause) ||
-    Arr.some(Arr.isArray(cause) ? cause : R.values(cause), (child) => containsRollback(child, seen))
+    Array.some(Array.isArray(cause) ? cause : Record.values(cause), (child) =>
+      containsRollback(child, seen),
+    )
   );
 };
 
@@ -336,7 +338,8 @@ export const makeTestTransaction = <
         //     exactly the case we retry.
         Effect.retry({
           schedule: connectRetrySchedule,
-          while: (e) => Option.isNone(MutableRef.get(captured)) && isRetryableConnectFailure(e),
+          while: (entry) =>
+            Option.isNone(MutableRef.get(captured)) && isRetryableConnectFailure(entry),
         }),
       );
 

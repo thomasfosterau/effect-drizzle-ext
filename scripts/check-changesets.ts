@@ -9,7 +9,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import path from "node:path";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Order from "effect/Order";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -47,7 +47,7 @@ const changesetPackages = (content: string): string[] => {
 const workspacePackages = loadWorkspacePackages();
 
 const changesetDir = path.join(root, ".changeset");
-const files = Arr.sort(
+const files = Array.sort(
   readdirSync(changesetDir).filter((file) => file.endsWith(".md") && file !== "README.md"),
   Order.String,
 );

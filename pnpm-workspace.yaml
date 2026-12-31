@@ -45,7 +45,7 @@ catalog:
   drizzle-orm: 1.0.0-rc.6
   # Always the drizzle-orm pin.
   drizzle-kit: 1.0.0-rc.6
-  "@enfect/oxlint": 0.10.0
+  "@enfect/oxlint": 0.15.0
   effect: 4.2.0
   fallow: 4.1.0
   # TypeScript 6/7 side by side: `typescript` is the TS6 JS API (bin `tsc6`)

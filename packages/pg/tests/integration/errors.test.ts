@@ -24,7 +24,7 @@ import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { assert, describe, expect } from "vite-plus/test";
 import { integrationLayer } from "./database-url.ts";
 import { makePgDatabase } from "../../src/PgDatabase.ts";
@@ -67,6 +67,7 @@ const classifyRejection = Effect.fn("errors.classifyRejection")(function* (state
   const attempt = yield* attemptInSavepoint(
     Effect.flatMap(CurrentTransaction, (tx) => tx.execute(sql.raw(statement))),
   );
+
   assert(Exit.isFailure(attempt), "unreachable: the statement should have failed");
   return classifyError(attempt.cause);
 });
@@ -93,7 +94,7 @@ integrationLayer(database)((it) => {
           );
           expect(violation._tag).toBe("UniqueViolation");
           expect(violation).toMatchObject({ _tag: "UniqueViolation" });
-          if (!P.isTagged(violation, "UniqueViolation")) return;
+          if (!Predicate.isTagged(violation, "UniqueViolation")) return;
           expect(violation.constraint).toEqual(Option.some("edx_child_slug_key"));
           expect(violation.table).toEqual(Option.some("edx_child"));
           expect(Option.isSome(violation.detail)).toBe(true);
@@ -111,7 +112,7 @@ integrationLayer(database)((it) => {
             ),
           );
           expect(violation._tag).toBe("ForeignKeyViolation");
-          if (!P.isTagged(violation, "ForeignKeyViolation")) return;
+          if (!Predicate.isTagged(violation, "ForeignKeyViolation")) return;
           expect(violation.constraint).toEqual(Option.some("edx_child_parent_fkey"));
           expect(violation.table).toEqual(Option.some("edx_child"));
           expect(Option.isSome(violation.detail)).toBe(true);
@@ -129,7 +130,7 @@ integrationLayer(database)((it) => {
             ),
           );
           expect(violation._tag).toBe("NotNullViolation");
-          if (!P.isTagged(violation, "NotNullViolation")) return;
+          if (!Predicate.isTagged(violation, "NotNullViolation")) return;
           expect(violation.column).toEqual(Option.some("slug"));
           expect(violation.table).toEqual(Option.some("edx_child"));
         }),
@@ -146,7 +147,7 @@ integrationLayer(database)((it) => {
             ),
           );
           expect(violation._tag).toBe("CheckViolation");
-          if (!P.isTagged(violation, "CheckViolation")) return;
+          if (!Predicate.isTagged(violation, "CheckViolation")) return;
           expect(violation.constraint).toEqual(Option.some("edx_child_score_positive"));
           expect(violation.table).toEqual(Option.some("edx_child"));
         }),
@@ -214,7 +215,7 @@ integrationLayer(database)((it) => {
           );
           assert(Exit.isFailure(attempt), "unreachable: the statement should have failed");
           const failure = yield* Effect.flip(attempt);
-          expect(P.isTagged(failure, "EffectDrizzleQueryError")).toBe(true);
+          expect(Predicate.isTagged(failure, "EffectDrizzleQueryError")).toBe(true);
         }),
       ),
     );

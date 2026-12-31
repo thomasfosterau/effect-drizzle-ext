@@ -14,8 +14,8 @@ import {
   type ExtraConfigColumn,
   type PgTableExtraConfigValue,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { intersectBounds } from "./internal/bounds.ts";
 import { DerivationError } from "./internal/derivationError.ts";
@@ -199,8 +199,8 @@ export const deriveColumnsWith = <B extends ColumnBuilders>(
     return column;
   };
   const buildColumns = (metas: Record<string, DbColumn>): Record<string, ColumnBuilderBase> =>
-    R.fromEntries(
-      Arr.map(R.toEntries(metas), ([name, meta]) => [name, buildColumn(meta)] as const),
+    Record.fromEntries(
+      Array.map(Record.toEntries(metas), ([name, meta]) => [name, buildColumn(meta)] as const),
     );
 
   return {
@@ -281,7 +281,7 @@ const boundExpression = (column: ExtraConfigColumn, bounds: ColumnBounds): SQL =
 export const deriveCheckConstraintsFrom =
   (bounds: Record<string, ColumnBounds>, tableName: string) =>
   (table: Record<string, ExtraConfigColumn>): PgTableExtraConfigValue[] =>
-    Arr.map(R.toEntries(bounds), ([attribute, declared]) => {
+    Array.map(Record.toEntries(bounds), ([attribute, declared]) => {
       const columnBounds: ColumnBounds = { column: declared.column, ...intersectBounds(declared) };
       const column = table[attribute];
       if (column === undefined) {

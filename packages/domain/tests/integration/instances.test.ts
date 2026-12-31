@@ -188,6 +188,7 @@ const nodeType = Effect.fn("nodeType")(function* () {
   const result = yield* tx.execute<{ readonly type: string }>(
     sql`SELECT type FROM domain.work_node WHERE id = ${ID}`,
   );
+
   return result.rows[0]?.type;
 });
 

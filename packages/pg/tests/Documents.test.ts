@@ -18,7 +18,14 @@ const { CurrentTransaction } = makePgDatabase({ relations: {}, key: "Database" }
 describe("documentColumns", () => {
   it("keys the table by the generated digest", () => {
     const config = getTableConfig(pgTable("document", documentColumns()));
-    expect(config.columns.map((c) => [c.name, c.getSQLType(), c.primary, c.notNull])).toEqual([
+    expect(
+      config.columns.map((column) => [
+        column.name,
+        column.getSQLType(),
+        column.primary,
+        column.notNull,
+      ]),
+    ).toEqual([
       ["hash", "bytea", true, true],
       ["document", "jsonb", false, true],
     ]);

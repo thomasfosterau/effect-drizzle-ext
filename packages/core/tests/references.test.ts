@@ -7,7 +7,7 @@
  * @module tests/references
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import { getTableConfig, pgTable, text, uuid } from "drizzle-orm/pg-core";
@@ -16,8 +16,8 @@ import { DerivationError, deriveColumnsWith, type ColumnBuilders } from "../src/
 import { makeReferenceRegistry } from "../src/References.ts";
 
 const builders = {
-  text: (c: string) => text(c),
-  uuid: (c: string) => uuid(c),
+  text: (character: string) => text(character),
+  uuid: (character: string) => uuid(character),
 } satisfies ColumnBuilders<"text" | "uuid">;
 
 const owner = pgTable("owner", { id: uuid("id").primaryKey(), slug: text("slug") });
@@ -60,11 +60,13 @@ describe("makeReferenceRegistry", () => {
   });
 
   it("each registry owns its own name space", () => {
-    const a = makeReferenceRegistry();
-    const b = makeReferenceRegistry();
-    a.register(owner);
-    expect(a.resolve({ table: "owner", column: "id" })()).toBe(owner.id);
-    expect(() => b.resolve({ table: "owner", column: "id" })()).toThrow(DerivationError);
+    const firstReferenceRegistry = makeReferenceRegistry();
+    const secondReferenceRegistry = makeReferenceRegistry();
+    firstReferenceRegistry.register(owner);
+    expect(firstReferenceRegistry.resolve({ table: "owner", column: "id" })()).toBe(owner.id);
+    expect(() => secondReferenceRegistry.resolve({ table: "owner", column: "id" })()).toThrow(
+      DerivationError,
+    );
   });
 
   it("wires into the derivation as resolveReference and materialises the FK", () => {
@@ -81,8 +83,8 @@ describe("makeReferenceRegistry", () => {
     });
     const config = getTableConfig(pgTable("widget", columns));
     expect(config.foreignKeys.length).toBe(1);
-    const reference = Arr.getUnsafe(config.foreignKeys, 0).reference();
-    expect(reference.foreignColumns.map((c) => c.name)).toEqual(["id"]);
-    expect(Arr.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
+    const reference = Array.getUnsafe(config.foreignKeys, 0).reference();
+    expect(reference.foreignColumns.map((foreignColumn) => foreignColumn.name)).toEqual(["id"]);
+    expect(Array.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
   });
 });

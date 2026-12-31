@@ -6,7 +6,7 @@
  * manifest, and keeps its own vitest block.
  */
 
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type { ViteUserConfig } from "vite-plus";
 import type { PackUserConfig } from "vite-plus/pack";
 
@@ -82,11 +82,11 @@ const entryName = (target: string): string =>
 const packageBuild = (manifest: PackageManifest): PackUserConfig => ({
   // A published subpath with no workspace export has no source to build, so
   // it gets no entry, and `check:dist` reports the missing file.
-  entry: R.getSomes(
-    R.fromEntries(
-      R.toEntries(manifest.publishConfig.exports).map(
+  entry: Record.getSomes(
+    Record.fromEntries(
+      Record.toEntries(manifest.publishConfig.exports).map(
         ([subpath, target]) =>
-          [entryName(target.default), R.get(manifest.exports, subpath)] as const,
+          [entryName(target.default), Record.get(manifest.exports, subpath)] as const,
       ),
     ),
   ),

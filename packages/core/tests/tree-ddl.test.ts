@@ -9,16 +9,16 @@ import {
   type PgTable,
   type PgView,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 import { describe, expect, it } from "vite-plus/test";
 import type { ColumnBuilders } from "../src/Derive.ts";
 import { makeTreeTables, makeTreeViews } from "../src/VersionedChain.ts";
 import { bfoTree, diamondTree, flatTree, frbrTree } from "./fixtures/trees.ts";
 
 const builders = {
-  text: (c: string) => text(c),
-  integer: (c: string) => integer(c),
+  text: (character: string) => text(character),
+  integer: (character: string) => integer(character),
 } satisfies ColumnBuilders<"text" | "integer">;
 
 const schema = pgSchema("ontology");
@@ -27,28 +27,36 @@ const dialect = new PgDialect();
 /** A SQL fragment as one line: its text, then its parameters. */
 const sqlLine = (fragment: SQL): string => {
   const { sql, params } = dialect.sqlToQuery(fragment);
-  return Arr.isReadonlyArrayEmpty(params) ? sql : `${sql} -- ${params.map(String).join(", ")}`;
+  return Array.isReadonlyArrayEmpty(params) ? sql : `${sql} -- ${params.map(String).join(", ")}`;
 };
 
 const names = (columns: ReadonlyArray<{ readonly name: string }>) =>
-  columns.map((c) => c.name).join(", ");
+  columns.map((column) => column.name).join(", ");
 
 /** One table's DDL-bearing config, as drizzle-kit reads it, one line per item. */
 const tableLines = (table: PgTable): ReadonlyArray<string> => {
   const config = getTableConfig(table);
   return [
     `table ${getTableName(table)}`,
-    ...Arr.map(
+    ...Array.map(
       config.columns,
-      (c) => `  column ${c.name} ${c.getSQLType()}${c.notNull ? " not null" : ""}`,
+      (column) =>
+        `  column ${column.name} ${column.getSQLType()}${column.notNull ? " not null" : ""}`,
     ),
-    ...Arr.map(config.primaryKeys, (pk) => `  primary key ${pk.getName()} (${names(pk.columns)})`),
-    ...Arr.map(config.foreignKeys, (fk) => {
+    ...Array.map(
+      config.primaryKeys,
+      (pk) => `  primary key ${pk.getName()} (${names(pk.columns)})`,
+    ),
+    ...Array.map(config.foreignKeys, (fk) => {
       const ref = fk.reference();
       return `  foreign key ${fk.getName()} (${names(ref.columns)}) → ${getTableName(ref.foreignTable)} (${names(ref.foreignColumns)}) on update ${fk.onUpdate ?? "no action"} on delete ${fk.onDelete ?? "no action"}`;
     }),
-    ...Arr.map(config.uniqueConstraints, (u) => `  unique ${u.name} (${names(u.columns)})`),
-    ...Arr.map(config.checks, (c) => `  check ${c.name}: ${sqlLine(c.value)}`),
+    ...Array.map(
+      config.uniqueConstraints,
+      (uniqueConstraint) =>
+        `  unique ${uniqueConstraint.name} (${names(uniqueConstraint.columns)})`,
+    ),
+    ...Array.map(config.checks, (check) => `  check ${check.name}: ${sqlLine(check.value)}`),
   ];
 };
 
@@ -90,25 +98,27 @@ const ddlOf = ({ tables, views }: Derived): string =>
   [
     ...tableLines(tables.root.identity),
     ...tableLines(tables.root.version),
-    ...Arr.flatMap(R.values(tables.levels), ({ stable, version }) => [
+    ...Array.flatMap(Record.values(tables.levels), ({ stable, version }) => [
       ...tableLines(stable),
       ...tableLines(version),
     ]),
-    ...Arr.flatMap(R.values(tables.facts), (facts) => Arr.flatMap(R.values(facts), tableLines)),
-    ...Arr.flatMap(R.values(tables.keyed), tableLines),
-    ...Arr.flatMap(R.values(tables.pointers), tableLines),
-    ...Arr.flatMap(R.values(views.leaves), viewLines),
-    ...Arr.flatMap(R.values(views.branches), viewLines),
-    ...Arr.flatMap(R.values(views.keyed), viewLines),
-    ...Arr.flatMap(R.values(views.pointers), (pointer) => [
-      ...Arr.flatMap(R.values(pointer.leaves), viewLines),
-      ...Arr.flatMap(R.values(pointer.keyed), viewLines),
+    ...Array.flatMap(Record.values(tables.facts), (facts) =>
+      Array.flatMap(Record.values(facts), tableLines),
+    ),
+    ...Array.flatMap(Record.values(tables.keyed), tableLines),
+    ...Array.flatMap(Record.values(tables.pointers), tableLines),
+    ...Array.flatMap(Record.values(views.leaves), viewLines),
+    ...Array.flatMap(Record.values(views.branches), viewLines),
+    ...Array.flatMap(Record.values(views.keyed), viewLines),
+    ...Array.flatMap(Record.values(views.pointers), (pointer) => [
+      ...Array.flatMap(Record.values(pointer.leaves), viewLines),
+      ...Array.flatMap(Record.values(pointer.keyed), viewLines),
     ]),
     "",
   ].join("\n");
 
 const linesWith = (lines: ReadonlyArray<string>, word: string) =>
-  Arr.filter(lines, (line) => line.startsWith(`  ${word}`));
+  Array.filter(lines, (line) => line.startsWith(`  ${word}`));
 
 describe("tree DDL: single-parent trees", () => {
   it("emits the FRBR spine's tables and views unchanged", () => {

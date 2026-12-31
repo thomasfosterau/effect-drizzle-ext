@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { getTableConfig, pgTable } from "drizzle-orm/pg-core";
 import type { PgTable } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import {
@@ -35,7 +35,7 @@ class NoSuchColumn extends Schema.TaggedError<NoSuchColumn>()("NoSuchColumn", {
 
 /** Looks up one column by name from a materialised table's DDL config. */
 const columnNamed = (table: PgTable, name: string) => {
-  const column = getTableConfig(table).columns.find((c) => c.name === name);
+  const column = getTableConfig(table).columns.find((pgColumn) => pgColumn.name === name);
   if (!column) throw new NoSuchColumn({ column: name });
   return column;
 };
@@ -92,7 +92,7 @@ describe("jsonbSchema", () => {
     const text = columnNamed(pgTable("widget", { data: Text }), "data");
     const mixed = columnNamed(pgTable("widget", { data: Mixed }), "data");
 
-    Arr.forEach(["123", "null", "true", "[1,2]", '"quoted"'], (stored) => {
+    Array.forEach(["123", "null", "true", "[1,2]", '"quoted"'], (stored) => {
       const parsed: unknown = Schema.decodeSync(Json)(text.mapToDriverValue(stored));
       expect(text.mapFromDriverValue(parsed)).toBe(stored);
       expect(mixed.mapFromDriverValue(parsed)).toBe(stored);
@@ -131,7 +131,7 @@ describe("jsonbSchema", () => {
 describe("timestamps", () => {
   it("emits a NOT NULL timestamptz pair defaulting to now()", () => {
     const table = pgTable("widget", { ...timestamps() });
-    Arr.forEach(["created_at", "updated_at"], (name) => {
+    Array.forEach(["created_at", "updated_at"], (name) => {
       const column = columnNamed(table, name);
       expect(column.getSQLType()).toBe("timestamp with time zone");
       expect(column.notNull).toBe(true);

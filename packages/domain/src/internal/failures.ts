@@ -10,7 +10,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type * as Schema from "effect/Schema";
 import { fromDriverError } from "../Transaction.ts";
 
@@ -23,10 +23,10 @@ export type ChainConflict =
 
 /** Whether a chain write's failure is a {@link ChainConflict} rather than the driver's `E`. */
 const isChainConflict = <E>(error: E | ChainConflict): error is ChainConflict =>
-  P.isTagged(error, "NodeAlreadyExists") ||
-  P.isTagged(error, "NodeNotFound") ||
-  P.isTagged(error, "StaleVersion") ||
-  P.isTagged(error, "VersionConflict");
+  Predicate.isTagged(error, "NodeAlreadyExists") ||
+  Predicate.isTagged(error, "NodeNotFound") ||
+  Predicate.isTagged(error, "StaleVersion") ||
+  Predicate.isTagged(error, "VersionConflict");
 
 /** What a classified violation says about the constraint it broke; a NOT NULL names none. */
 interface ViolationFacts {
@@ -89,5 +89,5 @@ export const storedStateInvalid =
       aggregate,
       id,
       message: error.message,
-      cause: P.isTagged(error, "SchemaError") ? error : error.cause,
+      cause: Predicate.isTagged(error, "SchemaError") ? error : error.cause,
     });

@@ -5,9 +5,9 @@
  *
  * @module internal/tree
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
 import { DerivationError } from "./derivationError.ts";
 import type { DbColumn } from "../Annotation.ts";
@@ -218,11 +218,11 @@ interface PathColumn {
 const firstClash = (
   path: ReadonlyArray<PathColumn>,
 ): Option.Option<readonly [PathColumn, PathColumn]> =>
-  Arr.findFirst(
-    Arr.map(path, (later, i) =>
+  Array.findFirst(
+    Array.map(path, (later, index) =>
       Option.map(
-        Arr.findFirst(
-          Arr.take(path, i),
+        Array.findFirst(
+          Array.take(path, index),
           (earlier) => earlier.key === later.key || earlier.column === later.column,
         ),
         (earlier) => [earlier, later] as const,
@@ -251,9 +251,9 @@ export const buildTree = <
   spec: S,
   reader: TreeReader<Leaf>,
 ): Tree<S, M> => {
-  const names: ReadonlyArray<LevelName<S>> = R.keys(spec);
-  if (!Arr.isReadonlyArrayNonEmpty(names)) treeError("a tree needs at least one level");
-  Arr.forEach(names, (name) => {
+  const names: ReadonlyArray<LevelName<S>> = Record.keys(spec);
+  if (!Array.isReadonlyArrayNonEmpty(names)) treeError("a tree needs at least one level");
+  Array.forEach(names, (name) => {
     if (name === "" || isArrayIndex(name)) {
       treeError(
         `level name "${name}" is not allowed: an empty name or an array index would not keep declaration order`,
@@ -261,14 +261,14 @@ export const buildTree = <
     }
   });
 
-  const has = (name: string): name is LevelName<S> => R.has(spec, name);
+  const has = (name: string): name is LevelName<S> => Record.has(spec, name);
   const entryOf = (name: LevelName<S>): S[LevelName<S>] => spec[name];
   const parentsOf = (name: LevelName<S>): ReadonlyArray<LevelName<S>> => {
     const declared = entryOf(name).parent;
-    const parents: ReadonlyArray<string> = declared === undefined ? [] : Arr.ensure(declared);
-    return Arr.map(parents, (parent, i) => {
+    const parents: ReadonlyArray<string> = declared === undefined ? [] : Array.ensure(declared);
+    return Array.map(parents, (parent, index) => {
       if (!has(parent)) return unknownParent(name, parent);
-      if (Arr.contains(Arr.take(parents, i), parent)) {
+      if (Array.contains(Array.take(parents, index), parent)) {
         return treeError(`level "${name}" names parent "${parent}" twice`);
       }
       return parent;
@@ -285,11 +285,11 @@ export const buildTree = <
     name: LevelName<S>,
     trail: ReadonlyArray<LevelName<S>>,
   ): ReadonlyArray<LevelName<S>> =>
-    Arr.dedupe(
-      Arr.flatMap(parentsOf(name), (parent) =>
-        Arr.contains(trail, parent)
+    Array.dedupe(
+      Array.flatMap(parentsOf(name), (parent) =>
+        Array.contains(trail, parent)
           ? treeError(
-              `the parents form a cycle: ${[...Arr.dropWhile(trail, (step) => step !== parent), parent].join(" → ")}`,
+              `the parents form a cycle: ${[...Array.dropWhile(trail, (step) => step !== parent), parent].join(" → ")}`,
             )
           : [...ancestorsOf(parent, [...trail, parent]), parent],
       ),
@@ -297,21 +297,21 @@ export const buildTree = <
   const ancestorsFor = (name: LevelName<S>): ReadonlyArray<LevelName<S>> =>
     ancestorsOf(name, [name]);
   const branchOf = (name: LevelName<S>): LevelName<S> =>
-    Option.getOrElse(Arr.head(ancestorsFor(name)), () => name);
+    Option.getOrElse(Array.head(ancestorsFor(name)), () => name);
 
-  Arr.forEach(names, (name) => {
+  Array.forEach(names, (name) => {
     const parents = parentsOf(name);
     if (parents.length < 2) return;
-    Arr.forEach(parents, (parent) =>
+    Array.forEach(parents, (parent) =>
       Option.map(
-        Arr.findFirst(parents, (other) => Arr.contains(ancestorsFor(other), parent)),
+        Array.findFirst(parents, (other) => Array.contains(ancestorsFor(other), parent)),
         (other) =>
           treeError(
             `level "${name}" names parent "${parent}", which is already an ancestor of its parent "${other}"`,
           ),
       ),
     );
-    const branches = Arr.dedupe(Arr.map(parents, branchOf));
+    const branches = Array.dedupe(Array.map(parents, branchOf));
     if (branches.length > 1) {
       treeError(
         `level "${name}"'s parents (${parents.join(", ")}) lie under different branch roots (${branches.join(", ")}); several parents must share one branch root`,
@@ -319,16 +319,16 @@ export const buildTree = <
     }
   });
 
-  const leaves = Arr.filter(names, isLeafName);
+  const leaves = Array.filter(names, isLeafName);
   const childrenOf = (name: LevelName<S>): ReadonlyArray<LevelName<S>> =>
-    Arr.filter(names, (candidate) => Arr.contains(parentsOf(candidate), name));
+    Array.filter(names, (candidate) => Array.contains(parentsOf(candidate), name));
   const descendantsOf = (name: LevelName<S>): ReadonlyArray<LevelName<S>> =>
-    Arr.filter(names, (candidate) => Arr.contains(ancestorsFor(candidate), name));
+    Array.filter(names, (candidate) => Array.contains(ancestorsFor(candidate), name));
   const subtreeLeavesOf = (name: LevelName<S>): ReadonlyArray<LeafName<S>> =>
-    Arr.filter(leaves, (leaf) => leaf === name || Arr.contains(ancestorsFor(leaf), name));
+    Array.filter(leaves, (leaf) => leaf === name || Array.contains(ancestorsFor(leaf), name));
 
-  Arr.forEach(names, (name) => {
-    if (!isLeafName(name) && !Arr.isReadonlyArrayNonEmpty(subtreeLeavesOf(name))) {
+  Array.forEach(names, (name) => {
+    if (!isLeafName(name) && !Array.isReadonlyArrayNonEmpty(subtreeLeavesOf(name))) {
       treeError(
         `marker level "${name}" has no leaf below it, so its discriminator CHECK would admit nothing`,
       );
@@ -338,8 +338,8 @@ export const buildTree = <
   const levelColumnsOf = (name: LevelName<S>): Readonly<Record<string, DbColumn>> => {
     const fields = entryOf(name).columns ?? {};
     const columns = reader.levelColumns(fields);
-    const bare = Arr.filter(R.keys(fields), (key) => !R.has(columns, key));
-    return Arr.isReadonlyArrayNonEmpty(bare)
+    const bare = Array.filter(Record.keys(fields), (key) => !Record.has(columns, key));
+    return Array.isReadonlyArrayNonEmpty(bare)
       ? treeError(
           `level "${name}" declares level columns with no dbColumn annotation (${bare.join(", ")}); a level column must back a database column`,
         )
@@ -357,13 +357,13 @@ export const buildTree = <
       }
       if (keyed.name === "") treeError(`leaf "${name}" declares a keyed level with an empty name`);
       const columns = reader.levelColumns(keyed.columns);
-      const bare = Arr.filter(R.keys(keyed.columns), (key) => !R.has(columns, key));
-      if (Arr.isReadonlyArrayNonEmpty(bare)) {
+      const bare = Array.filter(Record.keys(keyed.columns), (key) => !Record.has(columns, key));
+      if (Array.isReadonlyArrayNonEmpty(bare)) {
         treeError(
           `leaf "${name}" declares keyed columns with no dbColumn annotation (${bare.join(", ")})`,
         );
       }
-      if (!Arr.isReadonlyArrayNonEmpty(R.keys(columns))) {
+      if (!Array.isReadonlyArrayNonEmpty(Record.keys(columns))) {
         treeError(`leaf "${name}"'s keyed level "${keyed.name}" declares no columns`);
       }
       return { name: keyed.name, columns };
@@ -373,7 +373,11 @@ export const buildTree = <
     const leafColumns = leafColumnsOf(name);
     const keyed = keyedOf(name);
     const toPath = (columns: Readonly<Record<string, DbColumn>>): ReadonlyArray<PathColumn> =>
-      Arr.map(R.toEntries(columns), ([key, meta]) => ({ level: name, key, column: meta.column }));
+      Array.map(Record.toEntries(columns), ([key, meta]) => ({
+        level: name,
+        key,
+        column: meta.column,
+      }));
     // A keyed level's key column and its columns reach the keyed views, so
     // they share the path's namespace.
     const path: ReadonlyArray<PathColumn> = [
@@ -384,8 +388,11 @@ export const buildTree = <
         onSome: ({ name: key, columns }) => [{ level: name, key, column: key }, ...toPath(columns)],
       }),
     ];
-    Arr.forEach(path, ({ key, column }) => {
-      if (Arr.contains(RESERVED_COLUMN_NAMES, key) || Arr.contains(RESERVED_COLUMN_NAMES, column)) {
+    Array.forEach(path, ({ key, column }) => {
+      if (
+        Array.contains(RESERVED_COLUMN_NAMES, key) ||
+        Array.contains(RESERVED_COLUMN_NAMES, column)
+      ) {
         treeError(
           `level "${name}" declares "${key}" (column "${column}"), but ${RESERVED_COLUMN_NAMES.join(", ")} are reserved for the chain`,
         );
@@ -395,17 +402,17 @@ export const buildTree = <
   };
   // Read and check every level's own columns once, in declaration order,
   // before any path is compared.
-  const ownColumns = Arr.map(names, (name) => ({ name, ...ownColumnsFor(name) }));
+  const ownColumns = Array.map(names, (name) => ({ name, ...ownColumnsFor(name) }));
   const ownOf = (name: LevelName<S>) =>
     Option.getOrElse(
-      Arr.findFirst(ownColumns, (own) => own.name === name),
+      Array.findFirst(ownColumns, (own) => own.name === name),
       () => ({ name, levelColumns: {}, leafColumns: {}, keyed: Option.none(), path: [] }),
     );
 
   // Every view joins a leaf's whole root-to-leaf path, so a key or column name
   // may appear once per path; siblings may reuse one.
-  Arr.forEach(leaves, (leaf) => {
-    const path = Arr.flatMap([...ancestorsFor(leaf), leaf], (name) => ownOf(name).path);
+  Array.forEach(leaves, (leaf) => {
+    const path = Array.flatMap([...ancestorsFor(leaf), leaf], (name) => ownOf(name).path);
     Option.map(firstClash(path), ([earlier, later]) =>
       treeError(
         `"${later.key}" (column "${later.column}") on level "${later.level}" collides with "${earlier.key}" (column "${earlier.column}") on level "${earlier.level}"; both reach leaf "${leaf}"`,
@@ -413,10 +420,10 @@ export const buildTree = <
     );
   });
 
-  const levels = Arr.map(names, (name): TreeLevel<S> => ({
+  const levels = Array.map(names, (name): TreeLevel<S> => ({
     name,
     entry: entryOf(name),
-    parent: Arr.head(parentsOf(name)),
+    parent: Array.head(parentsOf(name)),
     parents: parentsOf(name),
     kind: entryOf(name).kind ?? "plain",
     isLeaf: isLeafName(name),
@@ -434,10 +441,10 @@ export const buildTree = <
     names,
     levels,
     leaves,
-    branchRoots: Arr.filter(names, (name) => Arr.isReadonlyArrayEmpty(parentsOf(name))),
+    branchRoots: Array.filter(names, (name) => Array.isReadonlyArrayEmpty(parentsOf(name))),
     level: (name) =>
       Option.getOrElse(
-        Arr.findFirst(levels, (level) => level.name === name),
+        Array.findFirst(levels, (level) => level.name === name),
         () => treeError(`"${name}" is not a level of this tree`),
       ),
   };

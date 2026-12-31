@@ -52,6 +52,7 @@ const seed = Effect.fn("seed")(function* () {
   yield* db.execute(
     sql`INSERT INTO br_probe VALUES (1, '{ok,happy}', '[1.5,-2]', '1 day 02:00:00', '08:00:2b:01:02:03', 'english')`,
   );
+
   return db;
 });
 

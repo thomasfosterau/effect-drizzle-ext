@@ -82,11 +82,11 @@ const readMembers = (label: string) => ({
 const transactionOn =
   (label: string) =>
   <A, E, R>(
-    f: (tx: StubTransaction) => Effect.Effect<A, E, R>,
+    transform: (tx: StubTransaction) => Effect.Effect<A, E, R>,
   ): Effect.Effect<A, E | SqlError, R> => {
     const child = stubTransaction(`${label}>tx${opened.length + 1}`);
     opened.push({ on: label, handle: child });
-    return f(child);
+    return transform(child);
   };
 
 const stubTransaction = (label: string): StubTransaction => ({
@@ -228,6 +228,7 @@ describe("transact", () => {
           Effect.gen(function* () {
             const outerHandle = yield* CurrentTransaction;
             const innerHandle = yield* transact(CurrentTransaction);
+
             return [outerHandle, innerHandle] as const;
           }),
         ),
@@ -248,6 +249,7 @@ describe("transact", () => {
           Effect.gen(function* () {
             const outerHandle = yield* CurrentTransaction;
             yield* transact(Effect.void);
+
             return (yield* CurrentTransaction) === outerHandle;
           }),
         ),

@@ -8,20 +8,20 @@
  * @module internal/extras
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { ChildProcess } from "effect/process";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
 
@@ -184,7 +184,7 @@ export const domain = (name: string, type: string, options?: DomainOptions): Dom
   type,
   isNotNull: options?.notNull ?? false,
   default: Option.fromUndefinedOr(options?.default),
-  checks: Arr.map(R.toEntries(options?.checks ?? {}), ([checkName, expression]) => ({
+  checks: Array.map(Record.toEntries(options?.checks ?? {}), ([checkName, expression]) => ({
     name: checkName,
     expression,
   })),
@@ -214,7 +214,7 @@ export const compositeType = (
 ): CompositeType => ({
   schema: options?.schema ?? "public",
   name,
-  attributes: Arr.map(R.toEntries(attributes), ([attribute, type]) => ({
+  attributes: Array.map(Record.toEntries(attributes), ([attribute, type]) => ({
     name: attribute,
     type,
   })),
@@ -258,7 +258,7 @@ export interface FunctionOptions {
 export const fn = (options: FunctionOptions): SqlFunction => ({
   schema: options.schema ?? "public",
   name: options.name,
-  args: Arr.map(R.toEntries(options.args ?? {}), ([arg, type]) => ({ name: arg, type })),
+  args: Array.map(Record.toEntries(options.args ?? {}), ([arg, type]) => ({ name: arg, type })),
   returns: options.returns,
   language: options.language,
   body: options.body,
@@ -273,7 +273,7 @@ export interface TriggerOptions {
   readonly schema?: string;
   readonly name: string;
   readonly timing: TriggerTiming;
-  readonly events: Arr.NonEmptyReadonlyArray<TriggerEvent>;
+  readonly events: Array.NonEmptyReadonlyArray<TriggerEvent>;
   /** `ROW` when absent. */
   readonly forEach?: "ROW" | "STATEMENT";
   /** A `WHEN` condition, as SQL. */
@@ -390,7 +390,7 @@ export const readExtrasState = Effect.fn("Tooling.readExtrasState")(function* (
 > {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const names = Arr.sort(yield* fs.readDirectory(migrationsDir), Order.String).toReversed();
+  const names = Array.sort(yield* fs.readDirectory(migrationsDir), Order.String).toReversed();
   const dir = yield* Effect.findFirst(names, (name) =>
     fs.exists(path.join(migrationsDir, name, EXTRAS_STATE_FILE)),
   );
@@ -399,6 +399,7 @@ export const readExtrasState = Effect.fn("Tooling.readExtrasState")(function* (
   const state = yield* Schema.decodeEffect(ExtrasStateJson)(yield* fs.readFileString(file)).pipe(
     Effect.mapError((cause) => new MalformedExtrasState({ file, cause })),
   );
+
   return { dir, state };
 });
 
@@ -462,10 +463,10 @@ const repeatedKeys = <A>(
   items: ReadonlyArray<A>,
   key: (item: A) => string,
 ): ReadonlyArray<string> =>
-  R.keys(
-    R.filter(
-      Arr.reduce(items, R.empty<string, number>(), (acc, item) =>
-        R.set(acc, key(item), (acc[key(item)] ?? 0) + 1),
+  Record.keys(
+    Record.filter(
+      Array.reduce(items, Record.empty<string, number>(), (acc, item) =>
+        Record.set(acc, key(item), (acc[key(item)] ?? 0) + 1),
       ),
       (count) => count > 1,
     ),
@@ -476,13 +477,16 @@ const duplicates = <A>(
   items: ReadonlyArray<A>,
   key: (item: A) => string,
 ): ReadonlyArray<string> =>
-  Arr.map(repeatedKeys(items, key), (name) => `${kind} '${name}' is declared more than once.`);
+  Array.map(repeatedKeys(items, key), (name) => `${kind} '${name}' is declared more than once.`);
 
 const extensionKey = (each: Extension): string => each.name;
 
 const createExtension = (each: Extension): string =>
   `CREATE EXTENSION IF NOT EXISTS ${ident(each.name)} WITH SCHEMA ${ident(each.schema)}` +
-  Option.match(each.version, { onNone: () => "", onSome: (v) => ` VERSION ${literal(v)}` }) +
+  Option.match(each.version, {
+    onNone: () => "",
+    onSome: (value) => ` VERSION ${literal(value)}`,
+  }) +
   ";";
 
 const alterExtension = (prev: Extension, next: Extension): ReadonlyArray<string> => [
@@ -493,7 +497,7 @@ const alterExtension = (prev: Extension, next: Extension): ReadonlyArray<string>
   ...Option.match(next.version, {
     onNone: () => [],
     onSome: (version) =>
-      Eq.equals(prev.version, next.version)
+      Equal.equals(prev.version, next.version)
         ? []
         : [`ALTER EXTENSION ${ident(next.name)} UPDATE TO ${literal(version)};`],
   }),
@@ -501,7 +505,7 @@ const alterExtension = (prev: Extension, next: Extension): ReadonlyArray<string>
 
 const createDomain = (each: Domain): string =>
   `CREATE DOMAIN ${qualified(each)} AS ${each.type}` +
-  Option.match(each.default, { onNone: () => "", onSome: (d) => ` DEFAULT ${d}` }) +
+  Option.match(each.default, { onNone: () => "", onSome: (digits) => ` DEFAULT ${digits}` }) +
   (each.isNotNull ? " NOT NULL" : "") +
   each.checks
     .map((check) => ` CONSTRAINT ${ident(check.name)} CHECK (${check.expression})`)
@@ -520,25 +524,32 @@ const alterDomain = (prev: Domain, next: Domain): Planned => {
     };
   }
   const target = `ALTER DOMAIN ${qualified(next)}`;
-  const nextChecks = R.fromEntries(Arr.map(next.checks, (c) => [c.name, c.expression]));
-  const prevChecks = R.fromEntries(Arr.map(prev.checks, (c) => [c.name, c.expression]));
-  const dropped = prev.checks.filter((c) => nextChecks[c.name] !== c.expression);
-  const added = next.checks.filter((c) => prevChecks[c.name] !== c.expression);
+  const nextChecks = Record.fromEntries(
+    Array.map(next.checks, (check) => [check.name, check.expression]),
+  );
+  const prevChecks = Record.fromEntries(
+    Array.map(prev.checks, (check) => [check.name, check.expression]),
+  );
+  const dropped = prev.checks.filter((check) => nextChecks[check.name] !== check.expression);
+  const added = next.checks.filter((check) => prevChecks[check.name] !== check.expression);
   return {
     statements: [
-      ...(Eq.equals(prev.default, next.default)
+      ...(Equal.equals(prev.default, next.default)
         ? []
         : [
             Option.match(next.default, {
               onNone: () => `${target} DROP DEFAULT;`,
-              onSome: (d) => `${target} SET DEFAULT ${d};`,
+              onSome: (digits) => `${target} SET DEFAULT ${digits};`,
             }),
           ]),
       ...(prev.isNotNull === next.isNotNull
         ? []
         : [`${target} ${next.isNotNull ? "SET" : "DROP"} NOT NULL;`]),
-      ...dropped.map((c) => `${target} DROP CONSTRAINT ${ident(c.name)};`),
-      ...added.map((c) => `${target} ADD CONSTRAINT ${ident(c.name)} CHECK (${c.expression});`),
+      ...dropped.map((current) => `${target} DROP CONSTRAINT ${ident(current.name)};`),
+      ...added.map(
+        (current) =>
+          `${target} ADD CONSTRAINT ${ident(current.name)} CHECK (${current.expression});`,
+      ),
     ],
     issues: [],
   };
@@ -546,22 +557,28 @@ const alterDomain = (prev: Domain, next: Domain): Planned => {
 
 const createCompositeType = (each: CompositeType): string =>
   `CREATE TYPE ${qualified(each)} AS (` +
-  each.attributes.map((a) => `${ident(a.name)} ${a.type}`).join(", ") +
+  each.attributes.map((attribute) => `${ident(attribute.name)} ${attribute.type}`).join(", ") +
   ");";
 
 const alterCompositeType = (prev: CompositeType, next: CompositeType): ReadonlyArray<string> => {
   const target = `ALTER TYPE ${qualified(next)}`;
-  const nextTypes = R.fromEntries(Arr.map(next.attributes, (a) => [a.name, a.type]));
-  const prevTypes = R.fromEntries(Arr.map(prev.attributes, (a) => [a.name, a.type]));
+  const nextTypes = Record.fromEntries(
+    Array.map(next.attributes, (attribute) => [attribute.name, attribute.type]),
+  );
+  const prevTypes = Record.fromEntries(
+    Array.map(prev.attributes, (attribute) => [attribute.name, attribute.type]),
+  );
   return [
     ...prev.attributes
-      .filter((a) => !R.has(nextTypes, a.name))
-      .map((a) => `${target} DROP ATTRIBUTE ${ident(a.name)};`),
-    ...next.attributes.flatMap((a) =>
-      Option.match(R.get(prevTypes, a.name), {
-        onNone: () => [`${target} ADD ATTRIBUTE ${ident(a.name)} ${a.type};`],
+      .filter((attribute) => !Record.has(nextTypes, attribute.name))
+      .map((attribute) => `${target} DROP ATTRIBUTE ${ident(attribute.name)};`),
+    ...next.attributes.flatMap((attribute) =>
+      Option.match(Record.get(prevTypes, attribute.name), {
+        onNone: () => [`${target} ADD ATTRIBUTE ${ident(attribute.name)} ${attribute.type};`],
         onSome: (type) =>
-          type === a.type ? [] : [`${target} ALTER ATTRIBUTE ${ident(a.name)} TYPE ${a.type};`],
+          type === attribute.type
+            ? []
+            : [`${target} ALTER ATTRIBUTE ${ident(attribute.name)} TYPE ${attribute.type};`],
       }),
     ),
   ];
@@ -579,9 +596,9 @@ const triggerLabel = (each: Trigger): string =>
   `trigger '${each.name}' on ${each.schema}.${each.table}`;
 
 /** A dollar-quote tag that doesn't occur in `body`. */
-const dollarTag = (body: string, n = 0): string => {
-  const tag = n === 0 ? "$body$" : `$body${n}$`;
-  return body.includes(tag) ? dollarTag(body, n + 1) : tag;
+const dollarTag = (body: string, count = 0): string => {
+  const tag = count === 0 ? "$body$" : `$body${count}$`;
+  return body.includes(tag) ? dollarTag(body, count + 1) : tag;
 };
 
 const createFunction = (each: SqlFunction): string => {
@@ -590,7 +607,7 @@ const createFunction = (each: SqlFunction): string => {
     `CREATE OR REPLACE FUNCTION ${qualified(each)}(` +
     each.args.map((arg) => `${ident(arg.name)} ${arg.type}`).join(", ") +
     `) RETURNS ${each.returns} LANGUAGE ${each.language}` +
-    Option.match(each.volatility, { onNone: () => "", onSome: (v) => ` ${v}` }) +
+    Option.match(each.volatility, { onNone: () => "", onSome: (value) => ` ${value}` }) +
     ` AS ${tag}${each.body}${tag};`
   );
 };
@@ -601,15 +618,15 @@ const dropFunction = (each: SqlFunction): string =>
 /** `CREATE OR REPLACE FUNCTION` can't change a return type or an argument name. */
 const replaceable = (prev: SqlFunction, next: SqlFunction): boolean =>
   prev.returns === next.returns &&
-  Arr.makeEquivalence(Str.Equivalence)(
-    Arr.map(prev.args, (arg) => arg.name),
-    Arr.map(next.args, (arg) => arg.name),
+  Array.makeEquivalence(String.Equivalence)(
+    Array.map(prev.args, (arg) => arg.name),
+    Array.map(next.args, (arg) => arg.name),
   );
 
 const createTrigger = (each: Trigger): string =>
   `CREATE OR REPLACE TRIGGER ${ident(each.name)} ${each.timing} ${each.events.join(" OR ")}` +
   ` ON ${ident(each.schema)}.${ident(each.table)} FOR EACH ${each.forEach}` +
-  Option.match(each.when, { onNone: () => "", onSome: (w) => ` WHEN (${w})` }) +
+  Option.match(each.when, { onNone: () => "", onSome: (word) => ` WHEN (${word})` }) +
   ` EXECUTE FUNCTION ${qualified(each.function)}();`;
 
 const dropTrigger = (each: Trigger): string =>
@@ -617,7 +634,7 @@ const dropTrigger = (each: Trigger): string =>
 
 /** The keys of `items`, as a record for `R.has`. */
 const keysOf = <A>(items: ReadonlyArray<A>, key: (item: A) => string): Record<string, true> =>
-  R.fromEntries(Arr.map(items, (item) => [key(item), true as const]));
+  Record.fromEntries(Array.map(items, (item) => [key(item), true as const]));
 
 /** The drops of the `prev` items `kept` lacks, in reverse recorded order. */
 const dropsOf = <A>(
@@ -628,7 +645,7 @@ const dropsOf = <A>(
 ): ReadonlyArray<string> => {
   const keep = keysOf(kept, key);
   return prev
-    .filter((item) => !R.has(keep, key(item)))
+    .filter((item) => !Record.has(keep, key(item)))
     .toReversed()
     .map(drop);
 };
@@ -647,9 +664,9 @@ const planKind = <A>(
   alter: (prev: A, next: A) => Planned,
   drop: (item: A) => string,
 ): KindPlan => {
-  const recorded = R.fromEntries(Arr.map(prev, (item) => [key(item), item]));
+  const recorded = Record.fromEntries(Array.map(prev, (item) => [key(item), item]));
   const upserts = next.map((item) =>
-    Option.match(R.get(recorded, key(item)), {
+    Option.match(Record.get(recorded, key(item)), {
       onNone: (): Planned => ({ statements: [create(item)], issues: [] }),
       onSome: (before) => alter(before, item),
     }),
@@ -682,7 +699,7 @@ const withRemoved = <A>(
   key: (item: A) => string,
 ): ReadonlyArray<A> => {
   const declared = keysOf(next, key);
-  return [...next, ...prev.filter((item) => !R.has(declared, key(item)))];
+  return [...next, ...prev.filter((item) => !Record.has(declared, key(item)))];
 };
 
 // ── Rename hints ────────────────────────────────────────────────────────
@@ -713,8 +730,8 @@ interface Renamed<A> {
 
 /** The reports of the checks that failed, each given as `[failed, report]`. */
 const failing = (checks: ReadonlyArray<readonly [boolean, string]>): ReadonlyArray<string> =>
-  Arr.map(
-    Arr.filter(checks, ([failed]) => failed),
+  Array.map(
+    Array.filter(checks, ([failed]) => failed),
     ([, report]) => report,
   );
 
@@ -725,38 +742,44 @@ const renameObjects = <A extends Named>(
   next: ReadonlyArray<A>,
   hints: ReadonlyArray<readonly [from: string, to: string]>,
 ): Renamed<A> => {
-  const recorded = R.fromEntries(Arr.map(prev, (item) => [label(item), item]));
-  const declared = R.fromEntries(Arr.map(next, (item) => [label(item), item]));
-  const pairs = Arr.map(hints, ([from, to]) => [labelOf(from), labelOf(to)] as const);
+  const recorded = Record.fromEntries(Array.map(prev, (item) => [label(item), item]));
+  const declared = Record.fromEntries(Array.map(next, (item) => [label(item), item]));
+  const pairs = Array.map(hints, ([from, to]) => [labelOf(from), labelOf(to)] as const);
   const issues = [
-    ...Arr.map(
+    ...Array.map(
       repeatedKeys(pairs, ([from]) => from),
       (from) => `${kind} '${from}' has more than one rename hint.`,
     ),
-    ...Arr.map(
+    ...Array.map(
       repeatedKeys(pairs, ([, to]) => to),
       (to) => `more than one rename hint targets ${kind} '${to}'.`,
     ),
     ...pairs.flatMap(([from, to]) =>
       failing([
-        [!R.has(recorded, from), `rename hint ${from} → ${to}: no ${kind} '${from}' is recorded.`],
-        [!R.has(declared, to), `rename hint ${from} → ${to}: no ${kind} '${to}' is declared.`],
         [
-          R.has(declared, from),
+          !Record.has(recorded, from),
+          `rename hint ${from} → ${to}: no ${kind} '${from}' is recorded.`,
+        ],
+        [!Record.has(declared, to), `rename hint ${from} → ${to}: no ${kind} '${to}' is declared.`],
+        [
+          Record.has(declared, from),
           `rename hint ${from} → ${to}: ${kind} '${from}' is still declared.`,
         ],
-        [R.has(recorded, to), `rename hint ${from} → ${to}: ${kind} '${to}' is already recorded.`],
+        [
+          Record.has(recorded, to),
+          `rename hint ${from} → ${to}: ${kind} '${to}' is already recorded.`,
+        ],
       ]),
     ),
   ];
-  if (Arr.isReadonlyArrayNonEmpty(issues)) return { items: prev, statements: [], issues };
+  if (Array.isReadonlyArrayNonEmpty(issues)) return { items: prev, statements: [], issues };
   const resolved = pairs.flatMap(([from, to]) =>
-    Arr.fromOption(Option.all([R.get(recorded, from), R.get(declared, to)] as const)),
+    Array.fromOption(Option.all([Record.get(recorded, from), Record.get(declared, to)] as const)),
   );
   return {
-    items: Arr.map(prev, (item) =>
+    items: Array.map(prev, (item) =>
       Option.match(
-        Arr.findFirst(resolved, ([before]) => before === item),
+        Array.findFirst(resolved, ([before]) => before === item),
         {
           onNone: () => item,
           onSome: ([, after]) => ({ ...item, schema: after.schema, name: after.name }),
@@ -764,7 +787,7 @@ const renameObjects = <A extends Named>(
       ),
     ),
     statements: resolved.flatMap(([before, after]) =>
-      Arr.filter(
+      Array.filter(
         [
           before.name === after.name
             ? ""
@@ -773,7 +796,7 @@ const renameObjects = <A extends Named>(
             ? ""
             : `ALTER ${keyword} ${qualified({ schema: before.schema, name: after.name })} SET SCHEMA ${ident(after.schema)};`,
         ],
-        Str.isNonEmpty,
+        String.isNonEmpty,
       ),
     ),
     issues: [],
@@ -785,25 +808,25 @@ const renameAttributes = (
   next: ReadonlyArray<CompositeType>,
   hints: ReadonlyArray<readonly [type: string, from: string, to: string]>,
 ): Renamed<CompositeType> => {
-  const recorded = R.fromEntries(Arr.map(prev, (item) => [label(item), item]));
-  const declared = R.fromEntries(Arr.map(next, (item) => [label(item), item]));
-  const triples = Arr.map(hints, ([type, from, to]) => [labelOf(type), from, to] as const);
+  const recorded = Record.fromEntries(Array.map(prev, (item) => [label(item), item]));
+  const declared = Record.fromEntries(Array.map(next, (item) => [label(item), item]));
+  const triples = Array.map(hints, ([type, from, to]) => [labelOf(type), from, to] as const);
   const has = (
     types: Readonly<Record<string, CompositeType>>,
     type: string,
     attribute: string,
   ): boolean =>
-    Option.exists(R.get(types, type), (each) =>
-      Arr.some(each.attributes, (a) => a.name === attribute),
+    Option.exists(Record.get(types, type), (each) =>
+      Array.some(each.attributes, (value) => value.name === attribute),
     );
   const issues = [
-    ...Arr.map(
+    ...Array.map(
       repeatedKeys(triples, ([type, from]) => `${type}.${from}`),
       (attribute) => `attribute '${attribute}' has more than one rename hint.`,
     ),
     ...triples.flatMap(([type, from, to]) => {
       const hint = `rename hint ${type}.${from} → ${to}`;
-      if (!R.has(recorded, type) || !R.has(declared, type)) {
+      if (!Record.has(recorded, type) || !Record.has(declared, type)) {
         return [`${hint}: composite type '${type}' must be both recorded and declared.`];
       }
       return failing([
@@ -814,21 +837,24 @@ const renameAttributes = (
       ]);
     }),
   ];
-  if (Arr.isReadonlyArrayNonEmpty(issues)) return { items: prev, statements: [], issues };
+  if (Array.isReadonlyArrayNonEmpty(issues)) return { items: prev, statements: [], issues };
   const renamed = (type: string, attribute: string): string =>
     Option.match(
-      Arr.findFirst(triples, ([t, from]) => t === type && from === attribute),
+      Array.findFirst(triples, ([text, from]) => text === type && from === attribute),
       { onNone: () => attribute, onSome: ([, , to]) => to },
     );
   return {
-    items: Arr.map(prev, (item) => ({
+    items: Array.map(prev, (item) => ({
       ...item,
-      attributes: Arr.map(item.attributes, (a) => ({ ...a, name: renamed(label(item), a.name) })),
+      attributes: Array.map(item.attributes, (attribute) => ({
+        ...attribute,
+        name: renamed(label(item), attribute.name),
+      })),
     })),
     statements: triples.flatMap(([type, from, to]) =>
-      Arr.fromOption(
+      Array.fromOption(
         Option.map(
-          R.get(recorded, type),
+          Record.get(recorded, type),
           (each) =>
             `ALTER TYPE ${qualified(each)} RENAME ATTRIBUTE ${ident(from)} TO ${ident(to)};`,
         ),
@@ -860,13 +886,17 @@ const attributeHints = (
  * applied; see {@link intermediateExtrasState}.
  */
 const midState = (prev: ExtrasState, next: ExtrasState): ExtrasState => {
-  const declaredFunctions = R.fromEntries(Arr.map(next.functions, (f) => [functionKey(f), f]));
-  const functions = prev.functions.filter((f) =>
-    Option.exists(R.get(declaredFunctions, functionKey(f)), (declared) => replaceable(f, declared)),
+  const declaredFunctions = Record.fromEntries(
+    Array.map(next.functions, (field) => [functionKey(field), field]),
+  );
+  const functions = prev.functions.filter((candidate) =>
+    Option.exists(Record.get(declaredFunctions, functionKey(candidate)), (declared) =>
+      replaceable(candidate, declared),
+    ),
   );
   const kept = keysOf(functions, functionKey);
   const dropped = keysOf(
-    prev.functions.filter((f) => !R.has(kept, functionKey(f))),
+    prev.functions.filter((candidate) => !Record.has(kept, functionKey(candidate))),
     functionKey,
   );
   const declaredTriggers = keysOf(next.triggers, triggerKey);
@@ -877,22 +907,26 @@ const midState = (prev: ExtrasState, next: ExtrasState): ExtrasState => {
     compositeTypes: withRemoved(prev.compositeTypes, next.compositeTypes, label),
     functions,
     triggers: prev.triggers.filter(
-      (t) => R.has(declaredTriggers, triggerKey(t)) && !R.has(dropped, triggerFunctionKey(t)),
+      (target) =>
+        Record.has(declaredTriggers, triggerKey(target)) &&
+        !Record.has(dropped, triggerFunctionKey(target)),
     ),
   };
 };
 
 /** A trigger whose function is declared here must call one that returns `trigger`. */
 const triggerFunctionIssues = (next: ExtrasState): ReadonlyArray<string> => {
-  const declared = R.fromEntries(Arr.map(next.functions, (f) => [functionKey(f), f]));
-  return next.triggers.flatMap((t) =>
-    Option.match(R.get(declared, triggerFunctionKey(t)), {
+  const declared = Record.fromEntries(
+    Array.map(next.functions, (field) => [functionKey(field), field]),
+  );
+  return next.triggers.flatMap((target) =>
+    Option.match(Record.get(declared, triggerFunctionKey(target)), {
       onNone: () => [],
-      onSome: (f) =>
-        f.returns.trim().toLowerCase() === "trigger"
+      onSome: (field) =>
+        field.returns.trim().toLowerCase() === "trigger"
           ? []
           : [
-              `${triggerLabel(t)} calls function '${label(f)}', which returns \`${f.returns}\`; a trigger function returns \`trigger\`.`,
+              `${triggerLabel(target)} calls function '${label(field)}', which returns \`${field.returns}\`; a trigger function returns \`trigger\`.`,
             ],
     }),
   );
@@ -931,7 +965,7 @@ const planSplit = (
     ...duplicates("trigger", next.triggers, triggerKey),
     ...triggerFunctionIssues(next),
   ];
-  if (Arr.isReadonlyArrayNonEmpty(declarationIssues)) return blocked(prev, declarationIssues);
+  if (Array.isReadonlyArrayNonEmpty(declarationIssues)) return blocked(prev, declarationIssues);
   const domainRenames = renameObjects(
     "domain",
     "DOMAIN",
@@ -954,9 +988,9 @@ const planSplit = (
   const hintIssues = [
     ...domainRenames.issues,
     ...typeRenames.issues,
-    ...(Arr.isReadonlyArrayNonEmpty(typeRenames.issues) ? [] : attributeRenames.issues),
+    ...(Array.isReadonlyArrayNonEmpty(typeRenames.issues) ? [] : attributeRenames.issues),
   ];
-  if (Arr.isReadonlyArrayNonEmpty(hintIssues)) return blocked(prev, hintIssues);
+  if (Array.isReadonlyArrayNonEmpty(hintIssues)) return blocked(prev, hintIssues);
   const extensions = planKind(
     prev.extensions,
     next.extensions,
@@ -1104,7 +1138,7 @@ export interface DrizzleKitOptions {
   /** How drizzle-kit is configured. */
   readonly drizzleKit: DrizzleKitTarget;
   /** The command that runs drizzle-kit; `["drizzle-kit"]` (resolved on `PATH`) when absent. */
-  readonly command?: Arr.NonEmptyReadonlyArray<string>;
+  readonly command?: Array.NonEmptyReadonlyArray<string>;
   /** The directory drizzle-kit runs in; the process's own when absent. */
   readonly cwd?: string;
 }
@@ -1166,10 +1200,10 @@ export const renderRecordOnlyMigration = (plan: {
     `-- Hand-written extras migration. ${EXTRAS_STATE_FILE} beside it records the state after it;`,
     "-- write the SQL that moves the database there below, with `--> statement-breakpoint`",
     "-- between statements.",
-    ...(Arr.isReadonlyArrayNonEmpty(plan.issues)
+    ...(Array.isReadonlyArrayNonEmpty(plan.issues)
       ? ["--", "-- The generator refused:", ...plan.issues.map(commented)]
       : []),
-    ...(Arr.isReadonlyArrayNonEmpty(plan.statements)
+    ...(Array.isReadonlyArrayNonEmpty(plan.statements)
       ? ["--", "-- What it would have generated otherwise:", ...plan.statements.map(commented)]
       : []),
     "",
@@ -1178,8 +1212,8 @@ export const renderRecordOnlyMigration = (plan: {
 /** drizzle-kit's folder-name timestamp (`YYYYMMDDHHMMSS`, UTC), in milliseconds. */
 const folderTime = (name: string): Option.Option<number> =>
   Option.fromNullishOr(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(name)).pipe(
-    Option.flatMap(([, y, mo, d, h, mi, sec]) =>
-      DateTime.make(`${y}-${mo}-${d}T${h}:${mi}:${sec}Z`),
+    Option.flatMap(([, text, mo, digits, h, mi, sec]) =>
+      DateTime.make(`${text}-${mo}-${digits}T${h}:${mi}:${sec}Z`),
     ),
     Option.map(DateTime.toEpochMillis),
   );
@@ -1194,7 +1228,7 @@ const awaitFreshFolderTime = Effect.fn("Tooling.awaitFreshFolderTime")(function*
 ): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem;
   const names = (yield* fs.exists(migrationsDir)) ? yield* fs.readDirectory(migrationsDir) : [];
-  const latest = Arr.reduce(Arr.getSomes(Arr.map(names, folderTime)), 0, Math.max);
+  const latest = Array.reduce(Array.getSomes(Array.map(names, folderTime)), 0, Math.max);
   const now = yield* Clock.currentTimeMillis;
   if (now < latest + 1000) yield* Effect.sleep(Duration.millis(latest + 1000 - now));
 });
@@ -1246,7 +1280,7 @@ const runDrizzleKitCustom = Effect.fn("Tooling.runDrizzleKitCustom")(function* (
   );
   // `--output json` prints one JSON envelope line, last.
   const envelope = Option.getOrElse(
-    Arr.findLast(output.split("\n"), (line) => Str.isNonEmpty(line.trim())),
+    Array.findLast(output.split("\n"), (line) => String.isNonEmpty(line.trim())),
     () => "",
   );
   const migrationPath = yield* Schema.decodeEffect(GenerateOk)(envelope).pipe(
@@ -1259,6 +1293,7 @@ const runDrizzleKitCustom = Effect.fn("Tooling.runDrizzleKitCustom")(function* (
       output: `drizzle-kit wrote ${migrationPath}, outside the migrations directory ${options.migrationsDir}; its config's \`out\` must be that directory.`,
     });
   }
+
   return dir;
 });
 
@@ -1311,8 +1346,8 @@ export const generateExtrasMigration = Effect.fn("Tooling.generateExtrasMigratio
   const recordOnly = before && (options.recordOnly ?? false);
   const plan = planSplit(state, declared, before ? (options.renames ?? []) : []);
   const issues = recordOnly ? plan.blocking : [...plan.blocking, ...plan.refused];
-  if (Arr.isReadonlyArrayNonEmpty(issues)) return yield* new ExtrasError({ issues });
-  if (!before && Arr.isReadonlyArrayNonEmpty(plan.before)) {
+  if (Array.isReadonlyArrayNonEmpty(issues)) return yield* new ExtrasError({ issues });
+  if (!before && Array.isReadonlyArrayNonEmpty(plan.before)) {
     return yield* new ExtrasError({
       issues: [
         `The before-phase extras migration is pending (${plan.before.length} statement(s)); generate it, then drizzle-kit's, before the after phase.`,
@@ -1321,7 +1356,7 @@ export const generateExtrasMigration = Effect.fn("Tooling.generateExtrasMigratio
   }
   const statements = before ? plan.before : plan.after;
   const refused = before ? plan.refused : [];
-  if (!Arr.isReadonlyArrayNonEmpty(statements) && !Arr.isReadonlyArrayNonEmpty(refused)) {
+  if (!Array.isReadonlyArrayNonEmpty(statements) && !Array.isReadonlyArrayNonEmpty(refused)) {
     return Option.none();
   }
   const dir = yield* runDrizzleKitCustom(options, options.name);
@@ -1335,6 +1370,7 @@ export const generateExtrasMigration = Effect.fn("Tooling.generateExtrasMigratio
     path.join(dir, EXTRAS_STATE_FILE),
     `${yield* Schema.encodeEffect(Schema.fromJsonString(ExtrasState, { space: 2 }))(before ? plan.mid : declared).pipe(Effect.orDie)}\n`,
   );
+
   return Option.some({ dir, statements: recordOnly ? [] : statements, recordOnly });
 });
 
@@ -1401,7 +1437,7 @@ export const generateMigrations = Effect.fn("Tooling.generateMigrations")(functi
   const { state } = yield* readExtrasState(resolvedMigrationsDir(options, path));
   const plan = planSplit(state, toExtrasState(options.extras), options.renames ?? []);
   const issues = options.recordOnly ? plan.blocking : [...plan.blocking, ...plan.refused];
-  if (Arr.isReadonlyArrayNonEmpty(issues)) return yield* new ExtrasError({ issues });
+  if (Array.isReadonlyArrayNonEmpty(issues)) return yield* new ExtrasError({ issues });
   const slug = (phase: ExtrasPhase): string =>
     options.name === undefined ? `extras-${phase}` : `${options.name}-extras-${phase}`;
   const before = yield* generateExtrasMigration({
@@ -1421,6 +1457,7 @@ export const generateMigrations = Effect.fn("Tooling.generateMigrations")(functi
     return yield* new DrizzleKitError({ output: `drizzle-kit generate exited with ${exitCode}.` });
   }
   const after = yield* generateExtrasMigration({ ...options, phase: "after", name: slug("after") });
+
   return { before, after };
 });
 
@@ -1481,12 +1518,13 @@ export const checkExtrasDrift = Effect.fn("Tooling.checkExtrasDrift")(function* 
 > {
   const recorded = yield* readExtrasState(options.migrationsDir);
   const plan = planExtras(recorded.state, toExtrasState(options.extras));
-  if (Arr.isReadonlyArrayNonEmpty(plan.issues)) {
+  if (Array.isReadonlyArrayNonEmpty(plan.issues)) {
     return yield* new ExtrasError({ issues: plan.issues });
   }
   const statements = [...plan.before, ...plan.after];
-  if (Arr.isReadonlyArrayNonEmpty(statements)) {
+  if (Array.isReadonlyArrayNonEmpty(statements)) {
     return yield* new ExtrasDriftError({ recordedIn: recorded.dir, statements });
   }
+
   return recorded.dir;
 });

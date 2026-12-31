@@ -11,13 +11,13 @@
 
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -56,7 +56,7 @@ const classifiedAs = <T extends ClassifiedError["_tag"]>(
   expect(Option.map(classified, (violation) => violation._tag)).toStrictEqual(Option.some(tag));
   const isRequested = (
     violation: ClassifiedError,
-  ): violation is ClassifiedError & { readonly _tag: T } => P.isTagged(violation, tag);
+  ): violation is ClassifiedError & { readonly _tag: T } => Predicate.isTagged(violation, tag);
   return Option.getOrElse(Option.filter(classified, isRequested), () =>
     expect.unreachable(`classifyError did not return a ${tag}`),
   );
@@ -167,7 +167,7 @@ const deadlockFixture = pgError({
 
 /** `uniqueFixture` wrapped in `depth` layers of `{ cause }`. */
 const nest = (depth: number): object =>
-  Arr.reduce<number, object>(Arr.range(1, depth), uniqueFixture, (node) => ({ cause: node }));
+  Array.reduce<number, object>(Array.range(1, depth), uniqueFixture, (node) => ({ cause: node }));
 
 describe("findPgError", () => {
   it("reads every fact off a bare driver error", () => {
@@ -197,7 +197,7 @@ describe("findPgError", () => {
     // An `SqlError` (and a Node `ErrnoException`) has a `code` that is not
     // SQLSTATE-shaped; stopping there would lose the driver error beneath it.
     const facts = findPgError({ code: "SqlError", cause: uniqueFixture });
-    expect(Option.map(facts, (f) => f.constraint)).toStrictEqual(
+    expect(Option.map(facts, (pgErrorFacts) => pgErrorFacts.constraint)).toStrictEqual(
       Option.some(Option.some("widget_slug_unique")),
     );
   });
@@ -351,7 +351,7 @@ describe("isUniqueViolation", () => {
 
 describe("isConstraintViolation", () => {
   it("is true for each of the five integrity classes", () => {
-    Arr.forEach(
+    Array.forEach(
       [uniqueFixture, foreignKeyFixture, notNullFixture, checkFixture, exclusionFixture],
       (fixture) => {
         expect(isConstraintViolation(fixture)).toBe(true);
@@ -379,8 +379,10 @@ describe("isRetryableTransactionFailure", () => {
 
 /** Fails with `failure` on the first `failures` attempts, then succeeds; counts attempts. */
 const flaky = <F>(attempts: Ref.Ref<number>, failures: number, failure: F) =>
-  Ref.updateAndGet(attempts, (n) => n + 1).pipe(
-    Effect.flatMap((n) => (n <= failures ? Effect.fail(failure) : Effect.succeed("committed"))),
+  Ref.updateAndGet(attempts, (count) => count + 1).pipe(
+    Effect.flatMap((count) =>
+      count <= failures ? Effect.fail(failure) : Effect.succeed("committed"),
+    ),
   );
 
 describe("retryTransaction", () => {

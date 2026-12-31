@@ -15,7 +15,7 @@ import {
   type ExtraConfigColumn,
   type PgTableExtraConfigValue,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 
 // ── Enum-valued text columns ──────────────────────────────────────────
 
@@ -181,7 +181,7 @@ export const discriminatorConstraintsFor = <Level extends string>(options: {
 
   const typeCheck = (level: Level, stable: TypedStable): PgTableExtraConfigValue => {
     const leaves = options.leaves(level);
-    if (Arr.isReadonlyArrayEmpty(leaves)) return check(checkName(level), sql`false`);
+    if (Array.isReadonlyArrayEmpty(leaves)) return check(checkName(level), sql`false`);
     const list = sql.join(
       leaves.map((leaf) => sql`${leaf}`),
       sql`, `,

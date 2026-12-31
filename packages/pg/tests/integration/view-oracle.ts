@@ -8,12 +8,12 @@
 
 import { executeRows } from "@thomasfosterau/effect-drizzle-ext/Query";
 import { sql, type SQL } from "drizzle-orm";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { AnyRelations } from "drizzle-orm/relations";
 import type { PgDatabase } from "../../src/PgDatabase.ts";
 import { readMigrations } from "../../src/Migrations.ts";
@@ -30,11 +30,11 @@ export type ViewDefinitions = Readonly<Record<string, string>>;
 export const viewsBefore = (migration: string) =>
   readMigrations(FIXTURE_MIGRATIONS).pipe(
     Effect.map((migrations): ViewDefinitions => {
-      const before = Arr.takeWhile(migrations, (entry) => entry.name !== migration);
-      return R.fromEntries(
-        Arr.flatMap(before, (entry) =>
-          Arr.flatMap(entry.statements, (statement) =>
-            Arr.fromOption(
+      const before = Array.takeWhile(migrations, (entry) => entry.name !== migration);
+      return Record.fromEntries(
+        Array.flatMap(before, (entry) =>
+          Array.flatMap(entry.statements, (statement) =>
+            Array.fromOption(
               Option.map(
                 Option.fromNullishOr(/^CREATE VIEW "ontology"\."(\w+)" AS (.*);$/s.exec(statement)),
                 (match): [string, string] => [match[1] ?? "", match[2] ?? ""],
@@ -48,7 +48,7 @@ export const viewsBefore = (migration: string) =>
 
 /** `name`'s definition in `views`; empty for a view the chain never defined. */
 export const viewOf = (views: ViewDefinitions, name: string): string =>
-  Option.getOrElse(R.get(views, name), () => "");
+  Option.getOrElse(Record.get(views, name), () => "");
 
 /** One node of `EXPLAIN (FORMAT JSON)`'s plan tree: the fields the plan specs read. */
 export interface PlanNode {
@@ -77,7 +77,7 @@ const ExplainRow = Schema.Struct({
 /** Every node of a plan tree, depth first. */
 const planNodes = (plan: PlanNode): ReadonlyArray<PlanNode> => [
   plan,
-  ...Arr.flatMap(plan.Plans ?? [], planNodes),
+  ...Array.flatMap(plan.Plans ?? [], planNodes),
 ];
 
 /**
@@ -86,8 +86,8 @@ const planNodes = (plan: PlanNode): ReadonlyArray<PlanNode> => [
  */
 export const joinedNodes = (plan: PlanNode): ReadonlyArray<PlanNode> => [
   plan,
-  ...Arr.flatMap(
-    Arr.filter(
+  ...Array.flatMap(
+    Array.filter(
       plan.Plans ?? [],
       (child) =>
         child["Parent Relationship"] !== "SubPlan" && child["Parent Relationship"] !== "InitPlan",
@@ -98,7 +98,7 @@ export const joinedNodes = (plan: PlanNode): ReadonlyArray<PlanNode> => [
 
 /** A plan's aggregate nodes. */
 export const aggregates = (nodes: ReadonlyArray<PlanNode>) =>
-  Arr.filter(nodes, (n) => Str.includes("Aggregate")(n["Node Type"]));
+  Array.filter(nodes, (node) => String.includes("Aggregate")(node["Node Type"]));
 
 /**
  * The ambient-transaction helpers over one spec file's database services:
@@ -124,11 +124,12 @@ export const viewOracle = <Relations extends AnyRelations>(
     const count = (sqlText: SQL) =>
       Effect.map(
         tx.execute<{ readonly n: number }>(sql`select count(*)::int as n from (${sqlText}) d`),
-        (result) => Arr.map(result.rows, (row) => Number(row.n)),
+        (result) => Array.map(result.rows, (row) => Number(row.n)),
       );
     const [rows] = yield* count(query);
     const [missing] = yield* count(sql`${query} except all ${sql.raw(oracle)}`);
     const [extra] = yield* count(sql`${sql.raw(oracle)} except all ${query}`);
+
     return { rows, missing, extra };
   });
 
@@ -137,8 +138,9 @@ export const viewOracle = <Relations extends AnyRelations>(
     Effect.gen(function* () {
       const tx = yield* CurrentTransaction;
       const rows = yield* executeRows(tx, sql.raw(`EXPLAIN (FORMAT JSON) ${query}`), ExplainRow);
-      return Arr.flatMap(rows, (result) =>
-        Arr.flatMap(result["QUERY PLAN"], (explained) => walk(explained.Plan)),
+
+      return Array.flatMap(rows, (result) =>
+        Array.flatMap(result["QUERY PLAN"], (explained) => walk(explained.Plan)),
       );
     });
 

@@ -7,7 +7,7 @@
  * @module Migrations
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
@@ -15,7 +15,7 @@ import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import { SqlClient } from "effect/sql/SqlClient";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /** drizzle-kit's statement separator inside a `migration.sql`. */
 export const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
@@ -50,7 +50,7 @@ export const splitStatements = (sql: string): ReadonlyArray<string> =>
   sql
     .split(STATEMENT_BREAKPOINT)
     .map((statement) => statement.trim())
-    .filter(Str.isNonEmpty);
+    .filter(String.isNonEmpty);
 
 /**
  * Every migration under `dir`, in apply order (directory-name order). Only
@@ -61,7 +61,7 @@ export const readMigrations = Effect.fn("Migrations.readMigrations")(function* (
 ): Effect.fn.Return<ReadonlyArray<Migration>, PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const names = Arr.sort(yield* fs.readDirectory(dir), Order.String);
+  const names = Array.sort(yield* fs.readDirectory(dir), Order.String);
   const read = yield* Effect.forEach(
     names,
     (name) =>
@@ -71,10 +71,12 @@ export const readMigrations = Effect.fn("Migrations.readMigrations")(function* (
         const file = path.join(dir, name, "migration.sql");
         if (!(yield* fs.exists(file))) return [];
         const sql = yield* fs.readFileString(file);
+
         return [{ name, statements: splitStatements(sql) }];
       }),
     { concurrency: 1 },
   );
+
   return read.flat();
 });
 
@@ -102,6 +104,7 @@ export const applyMigrationList = Effect.fn("Migrations.applyMigrationList")(fun
     // Strictly sequential: a later migration may depend on an earlier one.
     { concurrency: 1, discard: true },
   );
+
   return migrations.length;
 });
 

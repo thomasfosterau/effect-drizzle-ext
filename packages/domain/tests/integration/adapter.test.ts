@@ -15,7 +15,7 @@ import {
   testDatabaseLayer,
 } from "@thomasfosterau/effect-drizzle-ext-pg/Testing";
 import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -291,7 +291,7 @@ integration((it) => {
             ),
           );
         const counts = Effect.all([load(), load(OTHER)], { concurrency: 1 }).pipe(
-          Effect.map(Arr.map(Option.map(({ state }) => state.count))),
+          Effect.map(Array.map(Option.map(({ state }) => state.count))),
         );
         yield* inTestTransaction(
           Effect.gen(function* () {
@@ -384,6 +384,7 @@ integration((it) => {
                 const executed = yield* Aggregate.execute(Counter, RACED, new Increment({ by: 1 }));
                 yield* Deferred.succeed(wrote, undefined);
                 yield* Deferred.await(release);
+
                 return executed.version;
               }),
             ),

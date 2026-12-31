@@ -10,9 +10,9 @@
 import { and, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 /**
@@ -73,7 +73,7 @@ export interface Page<TResource> {
  */
 const totalFrom = (rows: readonly unknown[]): number => {
   const first = rows[0];
-  return P.isObjectOrArray(first) && TOTAL_COUNT_ALIAS in first
+  return Predicate.isObjectOrArray(first) && TOTAL_COUNT_ALIAS in first
     ? Number(first[TOTAL_COUNT_ALIAS])
     : 0;
 };
@@ -190,9 +190,9 @@ export const executeRows = <S extends Schema.Decoder<unknown>>(
   Effect.flatMap(db.execute(query), (result) =>
     // The rows are the array itself, or a result object's `rows` (none when absent).
     Schema.decodeUnknownEffect(Schema.Array(row))(
-      Arr.isArray(result)
+      Array.isArray(result)
         ? result
-        : P.hasProperty(result, "rows") && result.rows !== undefined
+        : Predicate.hasProperty(result, "rows") && result.rows !== undefined
           ? result.rows
           : [],
     ),

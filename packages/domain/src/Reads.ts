@@ -27,13 +27,13 @@ import {
   type PgView,
   text,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -134,7 +134,7 @@ const ref = (alias: string, name: string, decoder: Column): SQL.Aliased =>
 
 /** The column an expression decodes as (its `mapWith`), text when it has none. */
 const decoderOf = (expression: SQL): Column =>
-  P.hasProperty(expression, "decoder") && is(expression.decoder, Column)
+  Predicate.hasProperty(expression, "decoder") && is(expression.decoder, Column)
     ? expression.decoder
     : decoders.text;
 
@@ -147,10 +147,10 @@ interface ViewInfo {
 const viewInfo = (view: View): ViewInfo => {
   // SAFETY: `Storage.views` holds `makeTreeViews(...).leaves`, each a `pgView`.
   const config = getViewConfig(view as PgView);
-  const columns = R.filterMap(config.selectedFields, (field) => {
+  const columns = Record.filterMap(config.selectedFields, (field) => {
     if (is(field, Column)) return Result.succeed({ name: field.name, decoder: field });
     if (is(field, SQL.Aliased)) {
-      const decoder = P.hasProperty(field.sql, "decoder") ? field.sql.decoder : undefined;
+      const decoder = Predicate.hasProperty(field.sql, "decoder") ? field.sql.decoder : undefined;
       return Result.succeed({
         name: field.fieldAlias,
         decoder: is(decoder, Column) ? decoder : decoders.text,
@@ -174,13 +174,13 @@ const textLeaf: JsonLeaf = { cast: "text", decoder: decoders.text };
 /** The {@link JsonLeaf} of an encoded schema: a number, a boolean, or text. */
 const leafOf = (ast: SchemaAST.AST): JsonLeaf => {
   const members = SchemaAST.isUnion(ast) ? ast.types : [ast];
-  const holds = (tag: string, literal: P.Predicate<unknown>) =>
-    Arr.some(
+  const holds = (tag: string, literal: Predicate.Predicate<unknown>) =>
+    Array.some(
       members,
       (member) => member._tag === tag || (SchemaAST.isLiteral(member) && literal(member.literal)),
     );
-  if (holds("Number", P.isNumber)) return numberLeaf;
-  if (holds("Boolean", P.isBoolean)) return booleanLeaf;
+  if (holds("Number", Predicate.isNumber)) return numberLeaf;
+  if (holds("Boolean", Predicate.isBoolean)) return booleanLeaf;
   return textLeaf;
 };
 
@@ -195,7 +195,7 @@ const jsonPaths = (
   path: ReadonlyArray<string> = [],
 ): ReadonlyArray<readonly [string, SQL, Column]> => {
   if (!SchemaAST.isObjects(ast)) {
-    if (Arr.isReadonlyArrayEmpty(path)) return [];
+    if (Array.isReadonlyArrayEmpty(path)) return [];
     const { cast, decoder } = leafOf(ast);
     return [
       [
@@ -205,8 +205,8 @@ const jsonPaths = (
       ],
     ];
   }
-  return Arr.flatMap(ast.propertySignatures, (signature) =>
-    P.isString(signature.name)
+  return Array.flatMap(ast.propertySignatures, (signature) =>
+    Predicate.isString(signature.name)
       ? jsonPaths(field, signature.type, column, [...path, signature.name])
       : [],
   );
@@ -226,7 +226,7 @@ interface Source {
 /** The tree that stores `name`, and the leaf fields of it and its ancestors there. */
 const storageOf = (storage: ReadonlyArray<Storage>, name: string) =>
   Option.map(
-    Arr.findFirst(storage, (each) => R.has(each.tree.spec, name)),
+    Array.findFirst(storage, (each) => Record.has(each.tree.spec, name)),
     (found) => {
       const fieldsOf = (level: string): Schema.Struct.Fields => {
         const entry = found.tree.spec[level];
@@ -234,10 +234,10 @@ const storageOf = (storage: ReadonlyArray<Storage>, name: string) =>
         const parents =
           entry.parent === undefined
             ? []
-            : P.isString(entry.parent)
+            : Predicate.isString(entry.parent)
               ? [entry.parent]
               : entry.parent;
-        return Arr.reduce(parents, entry.leaf, (fields, parent) => ({
+        return Array.reduce(parents, entry.leaf, (fields, parent) => ({
           ...fieldsOf(parent),
           ...fields,
         }));
@@ -248,10 +248,10 @@ const storageOf = (storage: ReadonlyArray<Storage>, name: string) =>
 
 /** The ordered candidates a locale preference list looks up: each range's fallbacks, lowercased. */
 const candidatesOf = (locales: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.dedupe(
-    Arr.map(
-      Arr.flatMap(
-        Arr.filter(locales, (range) => range !== "*"),
+  Array.dedupe(
+    Array.map(
+      Array.flatMap(
+        Array.filter(locales, (range) => range !== "*"),
         LanguageRange.fallbacks,
       ),
       (tag) => tag.toLowerCase(),
@@ -260,7 +260,7 @@ const candidatesOf = (locales: ReadonlyArray<string>): ReadonlyArray<string> =>
 
 const textArray = (values: ReadonlyArray<string>): SQL =>
   sql`array[${sql.join(
-    Arr.map(values, (value) => sql`${value}`),
+    Array.map(values, (value) => sql`${value}`),
     sql`, `,
   )}]::text[]`;
 
@@ -279,11 +279,11 @@ interface Scope {
 
 /** `base` with `columns` added, each computed over its row aliased `row`; `base` itself for none. */
 const extend = (base: SQL, row: string, columns: ReadonlyArray<readonly [string, SQL]>): SQL =>
-  Arr.match(columns, {
+  Array.match(columns, {
     onEmpty: () => base,
     onNonEmpty: (all) =>
       sql`select ${sql.identifier(row)}.*, ${sql.join(
-        Arr.map(all, ([name, expression]) => sql`${expression} as ${sql.identifier(name)}`),
+        Array.map(all, ([name, expression]) => sql`${expression} as ${sql.identifier(name)}`),
         sql`, `,
       )} from (${base}) ${sql.identifier(row)}`,
   });
@@ -293,7 +293,7 @@ const keyedRows = (table: PgTable, translatable: ReadonlyArray<string>): SQL => 
   const config = getTableConfig(table);
   const columns = getTableColumns(table);
   const named = (key: string, as: string) =>
-    Option.match(R.get(columns, key), {
+    Option.match(Record.get(columns, key), {
       onNone: () => sql`null as ${sql.identifier(as)}`,
       onSome: (each) => sql`${sql.identifier(each.name)} as ${sql.identifier(as)}`,
     });
@@ -303,14 +303,16 @@ const keyedRows = (table: PgTable, translatable: ReadonlyArray<string>): SQL => 
       named("version", "version"),
       named(LOCALE_KEY, LOCALE_KEY),
       named("localeBase", "locale_base"),
-      ...Arr.map(translatable, (field) => named(translationField(field), translationField(field))),
+      ...Array.map(translatable, (field) =>
+        named(translationField(field), translationField(field)),
+      ),
     ],
     sql`, `,
   )} from ${qualified(config.schema, config.name)}`;
 };
 
 const served = sql.identifier("served");
-const v = sql.identifier("v");
+const identifierResult = sql.identifier("v");
 
 /**
  * The `served` lateral join: the head version's row of the first locale the
@@ -325,13 +327,13 @@ const servedJoin = (
   const locale = sql`k.${sql.identifier(LOCALE_KEY)}`;
   const columns = [
     locale,
-    ...Arr.map(translatable, (field) => sql`k.${sql.identifier(translationField(field))}`),
+    ...Array.map(translatable, (field) => sql`k.${sql.identifier(translationField(field))}`),
   ];
   const union = sql.join(
-    Arr.map(tables, (table) => keyedRows(table, translatable)),
+    Array.map(tables, (table) => keyedRows(table, translatable)),
     sql` union all `,
   );
-  return sql` left join lateral (select ${sql.join(columns, sql`, `)} from (${union}) k where k.id = ${v}.id and k.version = ${v}.version and (k.locale_base or lower(${locale}) = any(${textArray(candidates)})) order by array_position(${textArray(candidates)}, lower(${locale})) nulls last limit 1) ${served} on true`;
+  return sql` left join lateral (select ${sql.join(columns, sql`, `)} from (${union}) k where k.id = ${identifierResult}.id and k.version = ${identifierResult}.version and (k.locale_base or lower(${locale}) = any(${textArray(candidates)})) order by array_position(${textArray(candidates)}, lower(${locale})) nulls last limit 1) ${served} on true`;
 };
 
 /** Where `type` is stored: its leaf view, identity table, keyed tables and stored field schemas. */
@@ -342,25 +344,25 @@ const locate = (scope: Scope, type: Type.Any) => {
   );
   const view = viewInfo(
     Option.getOrThrowWith(
-      R.get(found.storage.views.leaves, type.name),
+      Record.get(found.storage.views.leaves, type.name),
       mismatch(type.name, "no leaf view; pass makeTreeViews(...) as views"),
     ),
   );
-  const keys = R.keys(type.fields);
+  const keys = Record.keys(type.fields);
   return {
     view,
     keys,
     identity: getTableConfig(found.storage.tables.root.identity),
-    keyed: Arr.filterMap(scope.read.ontology.extent(type), (member) =>
-      Option.match(R.get(found.storage.tables.keyed, member.name), {
+    keyed: Array.filterMap(scope.read.ontology.extent(type), (member) =>
+      Option.match(Record.get(found.storage.tables.keyed, member.name), {
         onNone: () => Result.failVoid,
         onSome: Result.succeed,
       }),
     ),
-    schemas: R.filter(found.fields, (_, key) => Arr.contains(keys, key)),
+    schemas: Record.filter(found.fields, (_, key) => Array.contains(keys, key)),
     column: (key: string) =>
       Option.getOrThrowWith(
-        R.get(view.columns, key),
+        Record.get(view.columns, key),
         mismatch(type.name, `its view has no column for ${key}`),
       ),
   };
@@ -382,11 +384,11 @@ const sourceOf = (
 ): Source => {
   const at = locate(scope, type);
   const translatable = Locale.translatable(type);
-  const localised = Arr.isReadonlyArrayNonEmpty(translatable);
-  const serves = localised && Arr.isReadonlyArrayNonEmpty(at.keyed);
-  const own = (key: string) => sql`${v}.${sql.identifier(at.column(key).name)}`;
-  const selected = Arr.map(at.keys, (key) =>
-    serves && Arr.contains(translatable, key)
+  const localised = Array.isReadonlyArrayNonEmpty(translatable);
+  const serves = localised && Array.isReadonlyArrayNonEmpty(at.keyed);
+  const own = (key: string) => sql`${identifierResult}.${sql.identifier(at.column(key).name)}`;
+  const selected = Array.map(at.keys, (key) =>
+    serves && Array.contains(translatable, key)
       ? sql`coalesce(${served}.${sql.identifier(translationField(key))}, ${own(key)}) as ${sql.identifier(key)}`
       : sql`${own(key)} as ${sql.identifier(key)}`,
   );
@@ -397,31 +399,33 @@ const sourceOf = (
       : [];
   const join = serves ? servedJoin(at.keyed, translatable, candidatesOf(scope.locales)) : sql``;
   const inner = sql`select ${sql.join(
-    [sql`(${v}.id)::text as "id"`, sql`n.type as "type"`, ...selected, ...locale],
+    [sql`(${identifierResult}.id)::text as "id"`, sql`n.type as "type"`, ...selected, ...locale],
     sql`, `,
-  )} from ${at.view.relation} ${v} inner join ${qualified(at.identity.schema, at.identity.name)} n on n.id = ${v}.id${join} where ${v}.action <> 'delete'`;
-  const paths = Arr.flatMap(R.toEntries(at.schemas), ([key, schema]) =>
+  )} from ${at.view.relation} ${identifierResult} inner join ${qualified(at.identity.schema, at.identity.name)} n on n.id = ${identifierResult}.id${join} where ${identifierResult}.action <> 'delete'`;
+  const paths = Array.flatMap(Record.toEntries(at.schemas), ([key, schema]) =>
     jsonPaths(key, SchemaAST.toEncoded(schema.ast), sql`${sql.identifier(key)}`),
   );
   const fieldsAt = (row: string) => ({
     id: ref(row, "id", decoders.text),
     type: ref(row, "type", decoders.text),
-    ...R.fromEntries(Arr.map(at.keys, (key) => [key, ref(row, key, at.column(key).decoder)])),
-    ...R.fromEntries(Arr.map(paths, ([path, , decoder]) => [path, ref(row, path, decoder)])),
+    ...Record.fromEntries(
+      Array.map(at.keys, (key) => [key, ref(row, key, at.column(key).decoder)]),
+    ),
+    ...Record.fromEntries(Array.map(paths, ([path, , decoder]) => [path, ref(row, path, decoder)])),
     ...(localised && { [LOCALE_KEY]: ref(row, LOCALE_KEY, decoders.text) }),
   });
   const pathed = extend(
     inner,
     "inner_row",
-    Arr.map(paths, ([path, expression]) => [path, expression] as const),
+    Array.map(paths, ([path, expression]) => [path, expression] as const),
   );
-  const computedSql = R.map(computed, (compute) => compute(fieldsAt("pathed_row")));
+  const computedSql = Record.map(computed, (compute) => compute(fieldsAt("pathed_row")));
   return {
-    from: sql`(${extend(pathed, "pathed_row", R.toEntries(computedSql))}) ${sql.identifier(alias)}`,
+    from: sql`(${extend(pathed, "pathed_row", Record.toEntries(computedSql))}) ${sql.identifier(alias)}`,
     alias,
     fields: {
       ...fieldsAt(alias),
-      ...R.map(computedSql, (expression, name) => ref(alias, name, decoderOf(expression))),
+      ...Record.map(computedSql, (expression, name) => ref(alias, name, decoderOf(expression))),
     },
     schemas: at.schemas,
   };
@@ -429,7 +433,7 @@ const sourceOf = (
 
 /** Whether `column` holds a JSON array rather than a SQL array. */
 const isJson = (field: SQL.Aliased): boolean => {
-  const decoder = P.hasProperty(field.sql, "decoder") ? field.sql.decoder : undefined;
+  const decoder = Predicate.hasProperty(field.sql, "decoder") ? field.sql.decoder : undefined;
   return is(decoder, Column) && decoder.getSQLType().startsWith("json");
 };
 
@@ -449,12 +453,15 @@ const targetOf = (scope: Scope, type: Type.Any, source: Source): Compile.Target 
   relationships: () => {
     const ontology = scope.read.ontology;
     const field = (name: string) =>
-      Option.getOrThrowWith(R.get(source.fields, name), mismatch(type.name, `no field ${name}`));
+      Option.getOrThrowWith(
+        Record.get(source.fields, name),
+        mismatch(type.name, `no field ${name}`),
+      );
     const related = (range: Type.Any, on: (related: Source) => SQL): Compile.Relationship => {
       const target = sourceOf(scope, range, scope.alias("r"));
       return { from: target.from, on: on(target), target: targetOf(scope, range, target) };
     };
-    const forward = Arr.map(
+    const forward = Array.map(
       ontology.relationships(type),
       (relationship) =>
         [
@@ -468,7 +475,7 @@ const targetOf = (scope: Scope, type: Type.Any, source: Source): Compile.Target 
           ),
         ] as const,
     );
-    const backward = Arr.map(
+    const backward = Array.map(
       ontology.inverses(type),
       (inverse) =>
         [
@@ -476,7 +483,7 @@ const targetOf = (scope: Scope, type: Type.Any, source: Source): Compile.Target 
           related(inverse.of.domain, (target) =>
             holds(
               Option.getOrThrowWith(
-                R.get(target.fields, inverse.of.name),
+                Record.get(target.fields, inverse.of.name),
                 mismatch(inverse.of.domain.name, `no field ${inverse.of.name}`),
               ),
               inverse.of.cardinality,
@@ -485,7 +492,7 @@ const targetOf = (scope: Scope, type: Type.Any, source: Source): Compile.Target 
           ),
         ] as const,
     );
-    return R.fromEntries([...forward, ...backward]);
+    return Record.fromEntries([...forward, ...backward]);
   },
 });
 
@@ -500,8 +507,8 @@ const pathsOf = (expr: Query.Expr): ReadonlyArray<string> =>
     Text: ({ field }) => [field],
     Present: ({ field }) => [field],
     Exists: () => [],
-    And: ({ filters }) => Arr.flatMap(filters, pathsOf),
-    Or: ({ filters }) => Arr.flatMap(filters, pathsOf),
+    And: ({ filters }) => Array.flatMap(filters, pathsOf),
+    Or: ({ filters }) => Array.flatMap(filters, pathsOf),
     Not: ({ filter }) => pathsOf(filter),
   });
 
@@ -517,7 +524,7 @@ const split = (
   inMemory: (path: string) => boolean,
   placeholder: (expr: Query.Expr) => string,
 ): Query.Expr => {
-  if (!Arr.some(pathsOf(expr), inMemory)) {
+  if (!Array.some(pathsOf(expr), inMemory)) {
     return parts.eq(placeholder(expr), true);
   }
   return Match.valueTags(expr, {
@@ -528,9 +535,9 @@ const split = (
     Present: (leaf) => leaf,
     Exists: (leaf) => leaf,
     And: ({ filters }) =>
-      Query.and(...Arr.map(filters, (each) => split(each, inMemory, placeholder))),
+      Query.and(...Array.map(filters, (each) => split(each, inMemory, placeholder))),
     Or: ({ filters }) =>
-      Query.or(...Arr.map(filters, (each) => split(each, inMemory, placeholder))),
+      Query.or(...Array.map(filters, (each) => split(each, inMemory, placeholder))),
     Not: ({ filter }) => Query.not(split(filter, inMemory, placeholder)),
   });
 };
@@ -573,7 +580,7 @@ export const layer = <
   Name extends string,
   T extends Type.Any,
   Ps extends Schema.Struct.Fields,
-  C extends R.ReadonlyRecord<string, Read.Computed<unknown>>,
+  C extends Record.ReadonlyRecord<string, Read.Computed<unknown>>,
   const Key extends string,
 >(
   read: Read.Read<Name, T, Ps, C>,
@@ -627,16 +634,18 @@ const inMemoryPlan = (
   const rest = split(filter, inMemory, placeholder);
   const window: Query.Query<Row> = {
     filter: rest,
-    sort: Arr.map(query.sort, ({ field, direction }) => ({ field, direction })),
+    sort: Array.map(query.sort, ({ field, direction }) => ({ field, direction })),
     offset: query.offset,
     limit: query.limit,
   };
   return {
     source,
-    selection: { ...selection, ...R.fromEntries(columns) },
+    selection: { ...selection, ...Record.fromEntries(columns) },
     compiled: compileOrDie(Query.make(), target, { tiebreak: ["id"] }),
     finish: (rows) =>
-      Arr.map(Query.run(window, rows), (row) => R.filter(row, (_, key) => !key.startsWith(PART))),
+      Array.map(Query.run(window, rows), (row) =>
+        Record.filter(row, (_, key) => !key.startsWith(PART)),
+      ),
   };
 };
 
@@ -649,13 +658,17 @@ const planOf = (
   locales: ReadonlyArray<string>,
 ): Plan => {
   const scope: Scope = { read, storage, locales, alias: aliases() };
-  const inSql = R.filter(computed, (_, name) => R.has(read.computed, name));
+  const inSql = Record.filter(computed, (_, name) => Record.has(read.computed, name));
   const source = sourceOf(scope, read.type, "rows", inSql);
   const target = targetOf(scope, read.type, source);
   const filter = query.filter;
-  const selection = R.filter(source.fields, (_, key) => !key.includes(".") && !R.has(inSql, key));
-  const inMemory = (path: string) => R.has(read.computed, path) && !R.has(inSql, path);
-  return Arr.some(pathsOf(filter), inMemory) || Arr.some(query.sort, ({ field }) => inMemory(field))
+  const selection = Record.filter(
+    source.fields,
+    (_, key) => !key.includes(".") && !Record.has(inSql, key),
+  );
+  const inMemory = (path: string) => Record.has(read.computed, path) && !Record.has(inSql, path);
+  return Array.some(pathsOf(filter), inMemory) ||
+    Array.some(query.sort, ({ field }) => inMemory(field))
     ? inMemoryPlan(source, target, selection, filter, query, inMemory)
     : {
         source,
@@ -694,6 +707,7 @@ const run = <Key extends string>(
     const rows = yield* Effect.forEach(selected, (raw) => rowOf(read, source, raw), {
       concurrency: 1,
     });
+
     return finish(rows);
   });
 
@@ -708,14 +722,14 @@ const rowOf = (read: Read.Any, source: Source, raw: Row): Effect.Effect<Row> =>
       id: raw["id"],
       type: raw["type"],
       ...fields,
-      ...R.map(read.computed, (each) => each.compute(fields)),
-      ...R.filter(raw, (_, key) => key.startsWith(PART)),
+      ...Record.map(read.computed, (each) => each.compute(fields)),
+      ...Record.filter(raw, (_, key) => key.startsWith(PART)),
     };
-    return R.has(source.fields, LOCALE_KEY) && R.has(read.result.fields, LOCALE_KEY)
+    return Record.has(source.fields, LOCALE_KEY) && Record.has(read.result.fields, LOCALE_KEY)
       ? {
           ...row,
           [LOCALE_KEY]: Option.map(
-            Option.filter(Option.fromNullishOr(raw[LOCALE_KEY]), P.isString),
+            Option.filter(Option.fromNullishOr(raw[LOCALE_KEY]), Predicate.isString),
             (tag) => Locale.Tag.make(tag),
           ),
         }

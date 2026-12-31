@@ -22,12 +22,17 @@ import {
   sql,
   type SQLWrapper,
 } from "drizzle-orm";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
-import type { Comparand, CompareOperator, Predicate, Value } from "./Predicate.ts";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
+import type {
+  Comparand,
+  CompareOperator,
+  Predicate as FilterPredicate,
+  Value,
+} from "./Predicate.ts";
 import { isNow } from "./Predicate.ts";
 import { codePoint, isStringColumn, isUuidColumn, type ReadColumn } from "./internal/columns.ts";
 
@@ -62,12 +67,12 @@ const drizzleOperators = { eq, ne, lt, lte, gt, gte } as const;
 const compare = (op: CompareOperator, column: WhereColumn, value: Comparand): SQL => {
   const operator = sql.raw(operators[op]);
   if (isNow(value)) return sql`${column} ${operator} now()`;
-  if (P.isString(value)) {
+  if (Predicate.isString(value)) {
     return op === "eq" || op === "ne"
       ? sql`${operand(column)} ${operator} ${value}`
       : sql`${codePoint(column)} ${operator} ${value}`;
   }
-  if (P.isNumber(value) && !Number.isFinite(value)) {
+  if (Predicate.isNumber(value) && !Number.isFinite(value)) {
     return sql`${column} ${operator} ${sql.raw(value > 0 ? "'Infinity'" : "'-Infinity'")}::float8`;
   }
   const binary: typeof eq = drizzleOperators[op];
@@ -113,35 +118,40 @@ const inList = (column: WhereColumn, values: ReadonlyArray<Value>, negate: boole
  * ```
  */
 export const render = (
-  predicate: Predicate<SQLWrapper>,
+  predicate: FilterPredicate<SQLWrapper>,
   columns: WhereColumns,
 ): Option.Option<SQL> =>
-  P.isTagged(predicate, "Always") ? Option.none() : Option.some(node(predicate, columns));
+  Predicate.isTagged(predicate, "Always") ? Option.none() : Option.some(node(predicate, columns));
 
-const node = (predicate: Predicate<SQLWrapper>, columns: WhereColumns): SQL => {
-  const withColumn = (name: string, f: (column: WhereColumn) => SQL): SQL =>
-    Option.match(R.get(columns, name), { onNone: () => sql`NULL`, onSome: f });
+const node = (predicate: FilterPredicate<SQLWrapper>, columns: WhereColumns): SQL => {
+  const withColumn = (name: string, transform: (column: WhereColumn) => SQL): SQL =>
+    Option.match(Record.get(columns, name), { onNone: () => sql`NULL`, onSome: transform });
   return Match.value(predicate).pipe(
     Match.tagsExhaustive({
       Always: () => sql`true`,
       Never: () => sql`false`,
       Unknown: () => sql`NULL`,
-      Compare: ({ op, column, value }) => withColumn(column, (c) => compare(op, c, value)),
-      In: ({ column, values }) => withColumn(column, (c) => inList(c, values, false)),
-      NotIn: ({ column, values }) => withColumn(column, (c) => inList(c, values, true)),
+      Compare: ({ op, column, value }) =>
+        withColumn(column, (readColumn) => compare(op, readColumn, value)),
+      In: ({ column, values }) =>
+        withColumn(column, (readColumn) => inList(readColumn, values, false)),
+      NotIn: ({ column, values }) =>
+        withColumn(column, (readColumn) => inList(readColumn, values, true)),
       InSet: ({ column, set, negated }) =>
-        withColumn(column, (c) =>
-          negated ? sql`(${c} IS NULL OR ${c} NOT IN (${set}))` : sql`${c} IN (${set})`,
+        withColumn(column, (readColumn) =>
+          negated
+            ? sql`(${readColumn} IS NULL OR ${readColumn} NOT IN (${set}))`
+            : sql`${readColumn} IN (${set})`,
         ),
-      IsNull: ({ column }) => withColumn(column, (c) => sql`${c} IS NULL`),
+      IsNull: ({ column }) => withColumn(column, (readColumn) => sql`${readColumn} IS NULL`),
       And: ({ members }) =>
         Option.getOrElse(
-          Option.fromUndefinedOr(and(...Arr.map(members, (m) => node(m, columns)))),
+          Option.fromUndefinedOr(and(...Array.map(members, (member) => node(member, columns)))),
           () => sql`true`,
         ),
       Or: ({ members }) =>
         Option.getOrElse(
-          Option.fromUndefinedOr(or(...Arr.map(members, (m) => node(m, columns)))),
+          Option.fromUndefinedOr(or(...Array.map(members, (member) => node(member, columns)))),
           () => sql`false`,
         ),
       Not: ({ member }) => sql`(not ${node(member, columns)})`,

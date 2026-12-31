@@ -11,9 +11,9 @@ import { dbColumn, defineTree, readDbColumn } from "@thomasfosterau/effect-drizz
 import type { Tree } from "@thomasfosterau/effect-drizzle-ext/Annotation";
 import * as Locale from "@thomasfosterau/effect-domain/Locale";
 import type * as Type from "@thomasfosterau/effect-domain/Type";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
 /** The field key of the column holding an instance's open statements, as a document hash. */
@@ -70,8 +70,8 @@ export interface Rooted {
 
 /** The fields `type` declares that no supertype in `members` already holds: the columns its level adds. */
 const ownFields = (type: Type.Any): Schema.Struct.Fields => {
-  const inherited = Arr.flatMap(type.supertypes, (supertype) => R.keys(supertype.fields));
-  return R.filter(type.declared, (_, key) => !Arr.contains(inherited, key));
+  const inherited = Array.flatMap(type.supertypes, (supertype) => Record.keys(supertype.fields));
+  return Record.filter(type.declared, (_, key) => !Array.contains(inherited, key));
 };
 
 /**
@@ -80,11 +80,11 @@ const ownFields = (type: Type.Any): Schema.Struct.Fields => {
  * field to the base locale.
  */
 const translationColumns = (type: Type.Any): Schema.Struct.Fields =>
-  R.fromEntries(
-    Arr.flatMap(Locale.translatable(type), (field) =>
-      Arr.fromOption(
+  Record.fromEntries(
+    Array.flatMap(Locale.translatable(type), (field) =>
+      Array.fromOption(
         Option.map(
-          Option.flatMap(R.get(type.fields, field), (schema) =>
+          Option.flatMap(Record.get(type.fields, field), (schema) =>
             Option.map(readDbColumn(schema), (meta) => [schema, meta] as const),
           ),
           ([schema, meta]) =>
@@ -112,23 +112,23 @@ const translationColumns = (type: Type.Any): Schema.Struct.Fields =>
  * {@link translationField}s and {@link localeColumns}.
  */
 export const spec = (aggregate: Rooted): OntologySpec =>
-  R.fromEntries(
-    Arr.map(aggregate.members, (type) => {
-      const parents = Arr.filter(
-        Arr.map(type.supertypes, (supertype) => supertype.name),
-        (name) => Arr.some(aggregate.members, (member) => member.name === name),
+  Record.fromEntries(
+    Array.map(aggregate.members, (type) => {
+      const parents = Array.filter(
+        Array.map(type.supertypes, (supertype) => supertype.name),
+        (name) => Array.some(aggregate.members, (member) => member.name === name),
       );
       return [
         type.name,
         {
-          ...(Arr.isArrayNonEmpty(parents) && {
+          ...(Array.isArrayNonEmpty(parents) && {
             parent: parents.length === 1 ? parents[0] : parents,
           }),
           leaf:
             type.name === aggregate.root.name
               ? { ...ownFields(type), [STATEMENTS_FIELD]: statementsColumn }
               : ownFields(type),
-          ...(Arr.isReadonlyArrayNonEmpty(Locale.translatable(type)) && {
+          ...(Array.isReadonlyArrayNonEmpty(Locale.translatable(type)) && {
             keyed: {
               name: LOCALE_KEY,
               columns: { ...translationColumns(type), ...localeColumns },

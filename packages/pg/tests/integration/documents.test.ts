@@ -13,7 +13,7 @@ import { pgTable } from "drizzle-orm/pg-core";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { describe, expect } from "vite-plus/test";
 import { documentColumns, makeDocumentStore } from "../../src/Documents.ts";
@@ -74,11 +74,19 @@ integrationLayer(database)((it) => {
     it.effect("reads many in one go and ignores malformed or unknown hashes", () =>
       run(
         Effect.gen(function* () {
-          const a = yield* store.put({ title: "A", tags: [] });
-          const b = yield* store.put({ title: "B", tags: [] });
-          const found = yield* store.getMany([a.hash, b.hash, a.hash, "nope", "0".repeat(64)]);
+          const firstPutResult = yield* store.put({ title: "A", tags: [] });
+          const secondPutResult = yield* store.put({ title: "B", tags: [] });
+          const found = yield* store.getMany([
+            firstPutResult.hash,
+            secondPutResult.hash,
+            firstPutResult.hash,
+            "nope",
+            "0".repeat(64),
+          ]);
           expect(HashMap.size(found)).toBe(2);
-          expect(HashMap.get(found, b.hash)).toEqual(Option.some({ title: "B", tags: [] }));
+          expect(HashMap.get(found, secondPutResult.hash)).toEqual(
+            Option.some({ title: "B", tags: [] }),
+          );
           expect(yield* store.get("nope")).toEqual(Option.none());
           expect(yield* store.get("0".repeat(64))).toEqual(Option.none());
           expect(HashMap.size(yield* store.getMany([]))).toBe(0);
@@ -96,9 +104,9 @@ integrationLayer(database)((it) => {
             const failure = yield* Effect.flip(tightened.get(old.hash));
             expect(failure._tag).toBe("StoredDocumentInvalid");
             expect(failure).toMatchObject({ hash: old.hash });
-            expect(Schema.isSchemaError(P.hasProperty(failure, "cause") && failure.cause)).toBe(
-              true,
-            );
+            expect(
+              Schema.isSchemaError(Predicate.hasProperty(failure, "cause") && failure.cause),
+            ).toBe(true);
             expect(yield* Effect.flip(tightened.getMany([kept.hash, old.hash]))).toMatchObject({
               _tag: "StoredDocumentInvalid",
               hash: old.hash,

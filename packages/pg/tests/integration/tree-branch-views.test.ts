@@ -42,9 +42,9 @@ import {
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres";
 import { getTableName, sql, type SQL } from "drizzle-orm";
 import { pgSchema, text, type PgSchema, type PgTable, type PgView } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect } from "vite-plus/test";
 import { integrationLayerWith } from "./database-url.ts";
@@ -70,17 +70,20 @@ type Row = Readonly<Record<string, string | number>>;
 /** The rows one query returns, as plain records. */
 const rowsOf = Effect.fn("branchViews.rowsOf")(function* (query: SQL) {
   const tx = yield* CurrentTransaction;
+
   return (yield* tx.execute<Row>(query)).rows;
 });
 
 /** One integer a query returns as `n`. */
 const countOf = Effect.fn("branchViews.countOf")(function* (query: string) {
   const [row] = yield* rowsOf(sql.raw(`select count(*)::int as n from (${query}) q`));
+
   return Number(row?.["n"]);
 });
 
 /** `n`th id of this file's fixed nodes (`…-8000-0000000004nn`), clear of the other specs'. */
-const idOf = (n: number) => `00000000-0000-4000-8000-0000000004${String(n).padStart(2, "0")}`;
+const idOf = (count: number) =>
+  `00000000-0000-4000-8000-0000000004${String(count).padStart(2, "0")}`;
 
 const W1 = idOf(1); // book, three versions
 const W2 = idOf(2); // book, deleted head
@@ -95,42 +98,48 @@ const C6 = idOf(10); // volume, no label
 const STALE = idOf(11); // type says book; only an essay row at the head
 const UNKNOWN = idOf(12); // type names no work leaf; a full book chain at the head
 
-/** Version `v`'s timestamp: the first of month `v + 1` of 2026. */
-const at = (v: number) => `2026-${String(v + 1).padStart(2, "0")}-01T00:00:00Z`;
+/** Version `value`'s timestamp: the first of month `v + 1` of 2026. */
+const at = (value: number) => `2026-${String(value + 1).padStart(2, "0")}-01T00:00:00Z`;
 
 const node = (id: string, type: string, stable: ReadonlyArray<string>) => [
   `INSERT INTO ontology.node (id, type) VALUES ('${id}', '${type}')`,
-  ...Arr.map(
+  ...Array.map(
     stable,
     (table) => `INSERT INTO ontology.${table} (id, type) VALUES ('${id}', '${type}')`,
   ),
 ];
 
-const root = (id: string, v: number, action: string) =>
-  `INSERT INTO ontology.node_version (id, version, action, timestamp) VALUES ('${id}', ${v}, '${action}', '${at(v)}')`;
+const root = (id: string, value: number, action: string) =>
+  `INSERT INTO ontology.node_version (id, version, action, timestamp) VALUES ('${id}', ${value}, '${action}', '${at(value)}')`;
 
-const row = (table: string, id: string, v: number, columns = "", values = "") =>
-  `INSERT INTO ontology.${table} (id, version${columns ? `, ${columns}` : ""}) VALUES ('${id}', ${v}${values ? `, ${values}` : ""})`;
+const row = (table: string, id: string, value: number, columns = "", values = "") =>
+  `INSERT INTO ontology.${table} (id, version${columns ? `, ${columns}` : ""}) VALUES ('${id}', ${value}${values ? `, ${values}` : ""})`;
 
 /** A full work-leaf version: the root, the work spine and the leaf. */
-const workAt = (id: string, leaf: string, v: number, action: string) => [
-  root(id, v, action),
-  row("work_version", id, v, "title", `'${leaf}${v}'`),
+const workAt = (id: string, leaf: string, value: number, action: string) => [
+  root(id, value, action),
+  row("work_version", id, value, "title", `'${leaf}${value}'`),
   row(
     `${leaf}_version`,
     id,
-    v,
+    value,
     leaf === "book" ? "pages" : "",
-    leaf === "book" ? `${100 + v}` : "",
+    leaf === "book" ? `${100 + value}` : "",
   ),
 ];
 
 /** A full collection-leaf version: the root, the collection spine, `series` when on the path, the leaf. */
-const collectionAt = (id: string, leaf: string, v: number, action: string, label = `'l${v}'`) => [
-  root(id, v, action),
-  row("collection_version", id, v, "name", `'${leaf}${v}'`),
-  ...(leaf === "pamphlet" ? [] : [row("series_version", id, v, "cadence", `'c${v}'`)]),
-  row(`${leaf}_version`, id, v, "label", label),
+const collectionAt = (
+  id: string,
+  leaf: string,
+  value: number,
+  action: string,
+  label = `'l${value}'`,
+) => [
+  root(id, value, action),
+  row("collection_version", id, value, "name", `'${leaf}${value}'`),
+  ...(leaf === "pamphlet" ? [] : [row("series_version", id, value, "cadence", `'c${value}'`)]),
+  row(`${leaf}_version`, id, value, "label", label),
 ];
 
 const seriesLeaf = (leaf: string) => ["collection", "series", leaf];
@@ -219,7 +228,8 @@ const idsOf = Effect.fn("branchViews.idsOf")(function* (query: string) {
   const rows = yield* rowsOf(
     sql.raw(`select distinct id::text as id from (${query}) q order by id`),
   );
-  return Arr.map(rows, (r) => String(r["id"]));
+
+  return Array.map(rows, (result) => String(result["id"]));
 });
 
 /** `view`'s `(version, action, type)` rows for `id`, ordered. */
@@ -229,7 +239,11 @@ const headsOf = Effect.fn("branchViews.headsOf")(function* (from: string, id: st
       `SELECT version::text AS version, action, type FROM ${from} v WHERE id = '${id}' ORDER BY version`,
     ),
   );
-  return Arr.map(rows, (r) => [Number(r["version"]), r["action"], r["type"]] as const);
+
+  return Array.map(
+    rows,
+    (result) => [Number(result["version"]), result["action"], result["type"]] as const,
+  );
 });
 
 /** A view's columns as PostgreSQL sees them: name and type, in order. */
@@ -239,7 +253,11 @@ const columnsOf = Effect.fn("branchViews.columnsOf")(function* (schema: string, 
       `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${view}' ORDER BY ordinal_position`,
     ),
   );
-  return Arr.map(rows, (r) => `${String(r["column_name"])} ${String(r["data_type"])}`);
+
+  return Array.map(
+    rows,
+    (result) => `${String(result["column_name"])} ${String(result["data_type"])}`,
+  );
 });
 
 // ── Plans on the fixture ─────────────────────────────────────────────────
@@ -247,7 +265,8 @@ const WORK_INDEX = "work_title_probe";
 
 const WORK_NODES = 4000;
 
-const workId = (g: string) => `('00000000-0000-4000-b000-' || lpad(${g}::text, 12, '0'))::uuid`;
+const workId = (group: string) =>
+  `('00000000-0000-4000-b000-' || lpad(${group}::text, 12, '0'))::uuid`;
 
 /** 4,000 works at two versions, alternating book and essay, and an index on the branch level. */
 const seedWorks = execAll([
@@ -366,14 +385,14 @@ const wideBranch = (
     schema,
     identity: tables.root.identity,
     version: tables.root.version,
-    ...R.fromEntries(
-      Arr.flatMap(R.toEntries(tables.levels), ([level, pair]) => [
+    ...Record.fromEntries(
+      Array.flatMap(Record.toEntries(tables.levels), ([level, pair]) => [
         [`${level}Stable`, pair.stable] as const,
         [`${level}Version`, pair.version] as const,
       ]),
     ),
-    ...R.fromEntries(
-      Arr.map(R.toEntries(views.leaves), ([leaf, view]) => [`${leaf}View`, view] as const),
+    ...Record.fromEntries(
+      Array.map(Record.toEntries(views.leaves), ([leaf, view]) => [`${leaf}View`, view] as const),
     ),
     hubView: views.branches.hub,
   },
@@ -421,10 +440,12 @@ const WIDE_NODES = 6000;
  */
 const PLAN_NODES = 40000;
 
-const wideId = (g: string) => `('00000000-0000-4000-a000-' || lpad(${g}::text, 12, '0'))::uuid`;
+const wideId = (group: string) =>
+  `('00000000-0000-4000-a000-' || lpad(${group}::text, 12, '0'))::uuid`;
 
 /** `n`th of a wide branch's irregular nodes, clear of the generated ones. */
-const oddId = (n: number) => `00000000-0000-4000-a000-1000000000${String(n).padStart(2, "0")}`;
+const oddId = (count: number) =>
+  `00000000-0000-4000-a000-1000000000${String(count).padStart(2, "0")}`;
 
 const WIDE_NO_LEAF = oddId(1); // a1: hub, ma, maa at the head, no a1 row
 
@@ -452,7 +473,7 @@ const seedWide = Effect.fn("branchViews.seedWide")(function* (branch: WideBranch
   const odd = (id: string, type: string, levels: ReadonlyArray<string>) => [
     `INSERT INTO ${schema}.${branch.identity} (id, type) VALUES ('${id}', '${type}')`,
     `INSERT INTO ${schema}.${branch.rootVersion} (id, version, action) VALUES ('${id}', 0, 'create')`,
-    ...Arr.map(
+    ...Array.map(
       levels,
       (level) =>
         `INSERT INTO ${schema}.${level}_version (id, version${level === "hub" ? ", title" : ""}) VALUES ('${id}', 0${level === "hub" ? ", 'odd'" : ""})`,
@@ -463,7 +484,7 @@ const seedWide = Effect.fn("branchViews.seedWide")(function* (branch: WideBranch
     `CREATE TEMPORARY TABLE wide_ids ON COMMIT DROP AS SELECT g, ${wideId("g")} AS id, (ARRAY[${inList(leaves)}])[1 + g % ${leaves.length}] AS leaf FROM generate_series(1, ${nodes}) g`,
     `INSERT INTO ${schema}.${branch.identity} (id, type) SELECT id, leaf FROM wide_ids`,
     `INSERT INTO ${schema}.${branch.rootVersion} (id, version, action) SELECT id, v, CASE v WHEN 0 THEN 'create' ELSE 'update' END FROM wide_ids, generate_series(0, 1) v`,
-    ...Arr.flatMap(branch.levels, (level) => {
+    ...Array.flatMap(branch.levels, (level) => {
       const where = `WHERE leaf IN (${inList(level.subtreeLeaves)})`;
       return [
         `INSERT INTO ${schema}.${level.name} (id, type) SELECT id, leaf FROM wide_ids ${where}`,
@@ -489,9 +510,15 @@ const seedWide = Effect.fn("branchViews.seedWide")(function* (branch: WideBranch
  * per-leaf arm was (the leaf views are unchanged, and fail closed alike).
  */
 const wideOracle = Effect.fn("branchViews.wideOracle")(function* (branch: WideBranch) {
-  const columns = Arr.map(yield* columnsOf(branch.schema, "hub_view"), (c) => c.split(" ")[0]);
-  const select = Arr.map(columns, (c) => (c === "type" ? "n.type" : `l.${c}`)).join(", ");
-  const arms = Arr.map(
+  const columns = Array.map(
+    yield* columnsOf(branch.schema, "hub_view"),
+    (character) => character.split(" ")[0],
+  );
+
+  const select = Array.map(columns, (column) =>
+    column === "type" ? "n.type" : `l.${column}`,
+  ).join(", ");
+  const arms = Array.map(
     branch.leaves,
     (leaf) =>
       `(select ${select} from ${branch.schema}.${leaf}_view l join ${branch.schema}.${branch.identity} n on n.id = l.id)`,
@@ -526,6 +553,7 @@ integrationLayerWith(
                   const [oracleSchema] = yield* rowsOf(
                     sql.raw(`SELECT nspname FROM pg_namespace WHERE oid = pg_my_temp_schema()`),
                   );
+
                   return {
                     view,
                     oracle,
@@ -541,7 +569,7 @@ integrationLayerWith(
                 }),
               { concurrency: 1 },
             );
-            Arr.forEach(results, (result) => {
+            Array.forEach(results, (result) => {
               const { view, rows, missing, extra } = result;
               // The oracle really is the union of per-leaf arms; the view is not.
               expect(result.oracle, `${view}: the oracle`).toContain(") union all (");
@@ -683,14 +711,14 @@ integrationLayerWith(
           const query = "SELECT * FROM ontology.work_view ORDER BY title, id LIMIT 20";
           const page = yield* explain(query);
           expect(aggregates(page)).toEqual([]);
-          expect(Arr.some(page, (n) => n["Index Name"] === WORK_INDEX)).toBe(true);
-          expect(Arr.some(page, (n) => n["Node Type"] === "Sort")).toBe(false);
+          expect(Array.some(page, (planNode) => planNode["Index Name"] === WORK_INDEX)).toBe(true);
+          expect(Array.some(page, (planNode) => planNode["Node Type"] === "Sort")).toBe(false);
           // The leaves are probed by the CASE's EXISTS subplans, never joined.
-          const joined = Arr.flatMap(yield* explainJoined(query), (n) =>
-            Arr.fromNullishOr(n["Relation Name"]),
+          const joined = Array.flatMap(yield* explainJoined(query), (planNode) =>
+            Array.fromNullishOr(planNode["Relation Name"]),
           );
           expect(joined).toContain("work_version");
-          expect(Arr.intersection(joined, ["book_version", "essay_version"])).toEqual([]);
+          expect(Array.intersection(joined, ["book_version", "essay_version"])).toEqual([]);
         }),
       ),
     );
@@ -741,28 +769,30 @@ integrationLayerWith(
             const query = `SELECT * FROM ${branch.schema}.hub_view ORDER BY title, id LIMIT 20`;
             const page = yield* explain(query);
             expect(aggregates(page)).toEqual([]);
-            expect(Arr.some(page, (n) => n["Index Name"] === WIDE_INDEX)).toBe(true);
-            expect(Arr.some(page, (n) => n["Node Type"] === "Sort")).toBe(false);
-            const joined = Arr.flatMap(yield* explainJoined(query), (n) =>
-              Arr.fromNullishOr(n["Relation Name"]),
+            expect(Array.some(page, (planNode) => planNode["Index Name"] === WIDE_INDEX)).toBe(
+              true,
             );
-            const below = Arr.filter(
-              Arr.map(branch.levels, (level) => `${level.name}_version`),
+            expect(Array.some(page, (planNode) => planNode["Node Type"] === "Sort")).toBe(false);
+            const joined = Array.flatMap(yield* explainJoined(query), (planNode) =>
+              Array.fromNullishOr(planNode["Relation Name"]),
+            );
+            const below = Array.filter(
+              Array.map(branch.levels, (level) => `${level.name}_version`),
               (table) => table !== "hub_version",
             );
             expect(joined).toContain("hub_version");
-            expect(Arr.intersection(joined, below)).toEqual([]);
+            expect(Array.intersection(joined, below)).toEqual([]);
             const byId = yield* explain(
               `SELECT * FROM ${branch.schema}.hub_view WHERE id = '00000000-0000-4000-a000-000000000042'`,
             );
             expect(aggregates(byId)).toEqual([]);
             expect(
-              Arr.filter(
+              Array.filter(
                 byId,
-                (n) =>
-                  n["Node Type"] === "Seq Scan" &&
-                  (n["Relation Name"] === branch.rootVersion ||
-                    n["Relation Name"] === "hub_version"),
+                (planNode) =>
+                  planNode["Node Type"] === "Seq Scan" &&
+                  (planNode["Relation Name"] === branch.rootVersion ||
+                    planNode["Relation Name"] === "hub_version"),
               ),
             ).toEqual([]);
           }),

@@ -5,7 +5,7 @@
  * @module packages/pg/tests/drizzle-release
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -21,6 +21,7 @@ const PackageJson = Schema.fromJsonString(
 /** The package root of `name`: both drizzle packages resolve to an entry at their root. */
 const rootOf = Effect.fnUntraced(function* (name: string) {
   const path = yield* Path.Path;
+
   return path.dirname(yield* path.fromFileUrl(new URL(import.meta.resolve(name))));
 });
 
@@ -31,6 +32,7 @@ const packageOf = Effect.fn("packageOf")(function* (name: string) {
   const manifest = yield* Schema.decodeEffect(PackageJson)(
     yield* fs.readFileString(path.join(root, "package.json")),
   );
+
   return { root, ...manifest };
 });
 
@@ -48,6 +50,7 @@ export const ormCastsBinaryReads = Effect.map(packageOf("drizzle-orm"), ({ versi
 export const drizzleKitCommand = Effect.fn("drizzleKitCommand")(function* () {
   const path = yield* Path.Path;
   const kit = yield* packageOf("drizzle-kit");
+
   return [process.execPath, path.join(kit.root, kit.bin?.["drizzle-kit"] ?? "bin.js")] as const;
 });
 
@@ -96,8 +99,8 @@ const toV9Delta = (delta: Delta): Delta =>
 
 const toV9 = (snapshot: ChainSnapshot): ChainSnapshot =>
   snapshot.type === "base"
-    ? { ...snapshot, version: "9", ddl: Arr.map(snapshot.ddl, withConcurrently) }
-    : { ...snapshot, version: "9", deltas: Arr.map(snapshot.deltas, toV9Delta) };
+    ? { ...snapshot, version: "9", ddl: Array.map(snapshot.ddl, withConcurrently) }
+    : { ...snapshot, version: "9", deltas: Array.map(snapshot.deltas, toV9Delta) };
 
 /**
  * The committed fixture chain (v10, as rc.6 writes it) copied to `to` in the
@@ -110,7 +113,7 @@ export const copyFixtureChain = Effect.fn("copyFixtureChain")(function* (from: s
   yield* fs.copy(from, to, { overwrite: true });
   const kit = yield* packageOf("drizzle-kit");
   if (!isRc5(kit.version)) return;
-  const files = Arr.filter(yield* fs.readDirectory(to, { recursive: true }), (file) =>
+  const files = Array.filter(yield* fs.readDirectory(to, { recursive: true }), (file) =>
     file.endsWith("snapshot.json"),
   );
   yield* Effect.forEach(

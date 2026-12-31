@@ -9,7 +9,7 @@
 import { Column, is, SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 
 /** A column a condition reads: a Drizzle column, or an aliased expression a view projects. */
 export type ReadColumn = PgColumn | SQL.Aliased;
@@ -17,7 +17,7 @@ export type ReadColumn = PgColumn | SQL.Aliased;
 /** The column a field decodes through: itself, or an aliased expression's `mapWith` column. */
 export const decoderOf = (column: ReadColumn): Option.Option<Column> => {
   if (!is(column, SQL.Aliased)) return Option.some(column);
-  const decoder = P.hasProperty(column.sql, "decoder") ? column.sql.decoder : undefined;
+  const decoder = Predicate.hasProperty(column.sql, "decoder") ? column.sql.decoder : undefined;
   return is(decoder, Column) ? Option.some(decoder) : Option.none();
 };
 

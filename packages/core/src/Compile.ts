@@ -19,12 +19,12 @@ import {
   type View,
 } from "drizzle-orm";
 import * as Query from "@thomasfosterau/effect-ext/Query";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import {
@@ -151,8 +151,11 @@ export interface Options {
 const defaultEncode = (value: Value): Bound =>
   DateTime.isDateTime(value) ? DateTime.toDateUtc(value) : value;
 
-const isValue: P.Refinement<Query.Compare["value"], Value> = P.or(
-  P.or(P.or(P.isNumber, P.isString), P.or(P.isBigInt, P.isBoolean)),
+const isValue: Predicate.Refinement<Query.Compare["value"], Value> = Predicate.or(
+  Predicate.or(
+    Predicate.or(Predicate.isNumber, Predicate.isString),
+    Predicate.or(Predicate.isBigInt, Predicate.isBoolean),
+  ),
   DateTime.isDateTime,
 );
 
@@ -176,28 +179,29 @@ const scalar = (nested: Nested, inner: Operand): Operand => ({
 });
 
 const resolve = (target: Target, path: string): Result.Result<Operand, CompileError> => {
-  const field = R.get(target.fields, path);
+  const field = Record.get(target.fields, path);
   if (Option.isSome(field)) {
-    return P.isTagged(field.value, "Nested")
+    return Predicate.isTagged(field.value, "Nested")
       ? fail("NotAValue", path)
       : Result.succeed({ expression: field.value, column: field.value });
   }
   const segments = path.split(".");
-  const prefixes = Arr.filterMap(segments, (_, index) => {
-    const n = segments.length - 1 - index;
-    return n > 0 ? Result.succeed(n) : Result.failVoid;
+  const prefixes = Array.filterMap(segments, (_, index) => {
+    const difference = segments.length - 1 - index;
+    return difference > 0 ? Result.succeed(difference) : Result.failVoid;
   });
-  const prefix = Arr.findFirst(prefixes, (n) => {
-    const head = R.get(target.fields, segments.slice(0, n).join("."));
-    return Option.isSome(head) && P.isTagged(head.value, "Nested");
+  const prefix = Array.findFirst(prefixes, (count) => {
+    const head = Record.get(target.fields, segments.slice(0, count).join("."));
+    return Option.isSome(head) && Predicate.isTagged(head.value, "Nested");
   });
   return Option.match(prefix, {
     onNone: () => fail("UnknownField", path),
-    onSome: (n) => {
-      const nested = target.fields[segments.slice(0, n).join(".")];
-      if (nested === undefined || !P.isTagged(nested, "Nested")) return fail("UnknownField", path);
+    onSome: (count) => {
+      const nested = target.fields[segments.slice(0, count).join(".")];
+      if (nested === undefined || !Predicate.isTagged(nested, "Nested"))
+        return fail("UnknownField", path);
       return Result.mapError(
-        Result.map(resolve(nested.target, segments.slice(n).join(".")), (inner) =>
+        Result.map(resolve(nested.target, segments.slice(count).join(".")), (inner) =>
           scalar(nested, inner),
         ),
         () => new CompileError({ reason: "UnknownField", path }),
@@ -208,7 +212,7 @@ const resolve = (target: Target, path: string): Result.Result<Operand, CompileEr
 
 const relationshipOf = (target: Target, name: string): Result.Result<Relationship, CompileError> =>
   Option.match(
-    Option.flatMap(Option.fromUndefinedOr(target.relationships), (all) => R.get(all(), name)),
+    Option.flatMap(Option.fromUndefinedOr(target.relationships), (all) => Record.get(all(), name)),
     { onNone: () => fail("UnknownRelationship", name), onSome: Result.succeed },
   );
 
@@ -253,16 +257,16 @@ const compareSql = (operand: Operand, op: Query.CompareOp, value: Value, encode:
 };
 
 const inSql = (operand: Operand, values: ReadonlyArray<Value>, encode: Encode): SQL =>
-  Arr.match(values, {
+  Array.match(values, {
     onEmpty: () => sql`false`,
     onNonEmpty: (list) =>
       isUuidColumn(operand.column)
         ? sql`${equalityForm(operand)} in (${sql.join(
-            Arr.map(list, (value) => sql`${encode(value)}`),
+            Array.map(list, (value) => sql`${encode(value)}`),
             sql`, `,
           )})`
         : sql`${operand.expression} in (${sql.join(
-            Arr.map(list, (value) => bind(operand, value, encode)),
+            Array.map(list, (value) => bind(operand, value, encode)),
             sql`, `,
           )})`,
   });
@@ -296,13 +300,13 @@ const filterSql = (
   context: Context,
   positive: boolean,
 ): Result.Result<SQL, CompileError> => {
-  const withOperand = (path: string, f: (operand: Operand) => SQL) =>
-    Result.map(resolve(context.target, path), f);
+  const withOperand = (path: string, transform: (operand: Operand) => SQL) =>
+    Result.map(resolve(context.target, path), transform);
   const junction = (filters: ReadonlyArray<Query.Expr>, conjunction: boolean) =>
     Result.map(
-      Result.all(Arr.map(filters, (filter) => filterSql(filter, context, positive))),
+      Result.all(Array.map(filters, (filter) => filterSql(filter, context, positive))),
       (members) =>
-        Arr.match(members, {
+        Array.match(members, {
           onEmpty: () => (conjunction ? sql`true` : sql`false`),
           onNonEmpty: (all) => sql`(${sql.join(all, conjunction ? sql` and ` : sql` or `)})`,
         }),
@@ -316,7 +320,7 @@ const filterSql = (
           )
         : fail("UnsupportedValue", field),
     In: ({ field, values }) =>
-      Arr.every(values, isValue)
+      Array.every(values, isValue)
         ? withOperand(field, (operand) => leaf(inSql(operand, values, context.encode), positive))
         : fail("UnsupportedValue", field),
     Text: ({ field, op, value }) =>
@@ -376,7 +380,7 @@ const orderSql = (key: Key): SQL =>
  * when no `NULL` can follow it.
  */
 const leadingBound = (key: Key, after: Cursor, encode: Encode): Option.Option<SQL> =>
-  Option.flatMap(Option.flatten(R.get(after, key.path)), (value) =>
+  Option.flatMap(Option.flatten(Record.get(after, key.path)), (value) =>
     key.direction === "asc"
       ? Option.some(compareSql(key.operand, "gte", value, encode))
       : key.nullable
@@ -390,7 +394,7 @@ const leadingBound = (key: Key, after: Cursor, encode: Encode): Option.Option<SQ
  */
 const afterSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL =>
   Option.match(
-    Option.flatMap(Arr.head(keys), (first) => leadingBound(first, after, encode)),
+    Option.flatMap(Array.head(keys), (first) => leadingBound(first, after, encode)),
     {
       onNone: () => keysetSql(keys, after, encode),
       onSome: (bound) => sql`${bound} and ${keysetSql(keys, after, encode)}`,
@@ -399,7 +403,7 @@ const afterSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL 
 
 /** {@link afterSql}'s disjunction: each key past the cursor, the earlier ones equal to it. */
 const keysetSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL => {
-  const valueOf = (key: Key) => Option.flatten(R.get(after, key.path));
+  const valueOf = (key: Key) => Option.flatten(Record.get(after, key.path));
   const equal = (key: Key): SQL =>
     Option.match(valueOf(key), {
       onNone: () => sql`${key.operand.expression} is null`,
@@ -414,14 +418,14 @@ const keysetSql = (keys: ReadonlyArray<Key>, after: Cursor, encode: Encode): SQL
           ? compareSql(key.operand, "gt", value, encode)
           : sql`(${compareSql(key.operand, "lt", value, encode)} or ${key.operand.expression} is null)`,
     });
-  const branches = Arr.map(keys, (key, index) =>
-    sql.join([...Arr.map(keys.slice(0, index), equal), past(key)], sql` and `),
+  const branches = Array.map(keys, (key, index) =>
+    sql.join([...Array.map(keys.slice(0, index), equal), past(key)], sql` and `),
   );
-  return Arr.match(branches, {
+  return Array.match(branches, {
     onEmpty: () => sql`false`,
     onNonEmpty: (all) =>
       sql`(${sql.join(
-        Arr.map(all, (branch) => sql`(${branch})`),
+        Array.map(all, (branch) => sql`(${branch})`),
         sql` or `,
       )})`,
   });
@@ -480,32 +484,33 @@ export const compile = <A>(
   const notNull = options.notNull ?? [];
   const filter: Query.Expr = query.filter;
   const sorts = [
-    ...Arr.map(query.sort, (sort) => ({ path: sort.field, direction: sort.direction })),
-    ...Arr.map(options.tiebreak ?? [], (path) => ({ path, direction: "asc" as const })),
+    ...Array.map(query.sort, (sort) => ({ path: sort.field, direction: sort.direction })),
+    ...Array.map(options.tiebreak ?? [], (path) => ({ path, direction: "asc" as const })),
   ];
   return Result.gen(function* () {
     const keys = yield* Result.all(
-      Arr.map(sorts, (sort) =>
+      Array.map(sorts, (sort) =>
         Result.map(resolve(target, sort.path), (operand): Key => ({
           ...sort,
           operand,
-          nullable: !Arr.contains(notNull, sort.path) && !isNotNullTableColumn(operand),
+          nullable: !Array.contains(notNull, sort.path) && !isNotNullTableColumn(operand),
         })),
       ),
     );
-    const own = P.isTagged(filter, "All")
+    const own = Predicate.isTagged(filter, "All")
       ? Option.none<SQL>()
       : Option.some(yield* filterSql(filter, { target, encode }, true));
+
     const page = Option.map(Option.fromUndefinedOr(options.after), (after) =>
       afterSql(keys, after, encode),
     );
-    const conditions = Arr.getSomes([own, page]);
+    const conditions = Array.getSomes([own, page]);
     return {
-      where: Arr.match(conditions, {
+      where: Array.match(conditions, {
         onEmpty: () => Option.none(),
         onNonEmpty: (all) => Option.some(sql.join(all, sql` and `)),
       }),
-      orderBy: Arr.map(keys, orderSql),
+      orderBy: Array.map(keys, orderSql),
       limit: query.limit,
       offset: query.offset,
     };
@@ -515,10 +520,10 @@ export const compile = <A>(
 /** A path's value as `Query.run` reads it: through `Option`s, `None` when absent. */
 const readPath = <A>(record: A, path: string): Option.Option<Value> =>
   Option.filter(
-    Arr.reduce(path.split("."), Option.some<Query.Compare["value"]>(record), (current, segment) =>
+    Array.reduce(path.split("."), Option.some<Query.Compare["value"]>(record), (current, segment) =>
       Option.flatMap(current, (value) => {
         const inner = Option.isOption(value) ? Option.getOrUndefined(value) : value;
-        return P.hasProperty(inner, segment) && Object.hasOwn(inner, segment)
+        return Predicate.hasProperty(inner, segment) && Object.hasOwn(inner, segment)
           ? Option.fromUndefinedOr(inner[segment])
           : Option.none();
       }),
@@ -550,8 +555,8 @@ export const cursor = <A>(
   record: A,
   tiebreak: ReadonlyArray<string> = [],
 ): Cursor =>
-  R.fromEntries(
-    Arr.map([...Arr.map(query.sort, (sort) => sort.field), ...tiebreak], (path) => [
+  Record.fromEntries(
+    Array.map([...Array.map(query.sort, (sort) => sort.field), ...tiebreak], (path) => [
       path,
       readPath(record, path),
     ]),

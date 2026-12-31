@@ -48,13 +48,13 @@ const posts = pgTable(
     views: integer().notNull(),
     data: jsonb().notNull(),
   },
-  (t) => [
-    tinIndex("posts_title_tin", t.title),
-    tinIndex("posts_body_tin", t.body, {
+  (target) => [
+    tinIndex("posts_title_tin", target.title),
+    tinIndex("posts_body_tin", target.body, {
       stemmer: "en",
       k1: 1.5,
       scoreStopWords: ["the", "a"],
-    }).where(sql`${t.views} > 0`),
+    }).where(sql`${target.views} > 0`),
   ],
 );
 
@@ -222,10 +222,18 @@ describe("tinIndex", () => {
 
   it.effect("is the DDL drizzle-kit generates", () =>
     Effect.gen(function* () {
-      const table = pgTable("docs", { id: serial().primaryKey(), body: text().notNull() }, (t) => [
-        tinIndex("docs_body_tin", t.body, { stemmer: "en", k1: 1.5, scoreStopWords: ["the", "a"] }),
-        tinIndex("docs_lower_tin", sql`lower(${t.body})`).where(sql`${t.id} > 0`),
-      ]);
+      const table = pgTable(
+        "docs",
+        { id: serial().primaryKey(), body: text().notNull() },
+        (target) => [
+          tinIndex("docs_body_tin", target.body, {
+            stemmer: "en",
+            k1: 1.5,
+            scoreStopWords: ["the", "a"],
+          }),
+          tinIndex("docs_lower_tin", sql`lower(${target.body})`).where(sql`${target.id} > 0`),
+        ],
+      );
       const before = yield* Effect.promise(() => generateDrizzleJson({}));
       const after = yield* Effect.promise(() => generateDrizzleJson({ table }));
       const statements = yield* Effect.promise(() => generateMigration(before, after));

@@ -2,7 +2,7 @@ import { Resource } from "@thomasfosterau/effect-jsonapi";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import {
   DerivationError,
   dbColumn,
@@ -45,7 +45,7 @@ describe("defineTree: the application-shaped fixtures", () => {
     expect(work.parent).toStrictEqual(Option.none());
     expect(work.children).toEqual(["book", "essay"]);
     expect(work.subtreeLeaves).toEqual(["book", "essay"]);
-    expect(R.keys(work.levelColumns)).toEqual(["title", "url"]);
+    expect(Record.keys(work.levelColumns)).toEqual(["title", "url"]);
     const book = frbrTree.level("book");
     expect(book.parent).toStrictEqual(Option.some("work"));
     expect(book.ancestors).toEqual(["work"]);
@@ -213,7 +213,7 @@ describe("defineTree: construction-time checks", () => {
     type Misfiled = { readonly book: { readonly leaf: typeof Film } };
     expectTypeOf<Misfiled>().not.toExtend<CheckedResourceTreeSpec<Misfiled, object>>();
     // Widened, as a registry assembled at run time would be.
-    const misfiled = R.fromEntries([["book", { leaf: Film }]]);
+    const misfiled = Record.fromEntries([["book", { leaf: Film }]]);
     expect(() => defineResourceTree(misfiled)).toThrow(/leaf "book" carries resource "film"/);
   });
 

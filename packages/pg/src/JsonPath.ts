@@ -127,6 +127,7 @@ export const makeJsonPathArray = <Element extends Schema.Top>(
     index: (name, column) => index(name).using("gin", column.op("jsonb_path_ops")),
     contains: Effect.fn("JsonPath.contains")(function* (column, value) {
       const json = yield* encode([value]);
+
       return sql<boolean>`${column} @> ${json}::jsonb`;
     }),
   };

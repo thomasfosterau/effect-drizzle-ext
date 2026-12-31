@@ -11,7 +11,7 @@ import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { describe, expect, expectTypeOf } from "vite-plus/test";
 import { makeVersionChain, type ChainRefinement, type ChainRefinements } from "../../src/Chain.ts";
 import { makePgDatabase } from "../../src/PgDatabase.ts";
@@ -63,7 +63,8 @@ const stableTypes = Effect.fn("refine.stableTypes")(function* () {
        UNION ALL SELECT 'band', type FROM ontology.band WHERE id = '${ID}'`,
     ),
   );
-  return R.fromEntries(result.rows.map((row) => [row.t, row.type]));
+
+  return Record.fromEntries(result.rows.map((row) => [row.t, row.type]));
 });
 
 integrationLayer(database)((it) => {

@@ -11,10 +11,10 @@ import * as Ast from "@thomasfosterau/effect-ext/Ast";
 import { Filter, Resource } from "@thomasfosterau/effect-jsonapi";
 import * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
-import * as P from "effect/Predicate";
-import * as Arr from "effect/Array";
+import * as Predicate from "effect/Predicate";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   dbTable as coreDbTable,
@@ -33,7 +33,7 @@ import {
   type FieldColumnsMetaOf,
   fieldColumns,
 } from "./Annotation.ts";
-import * as Predicate from "./Predicate.ts";
+import * as FilterPredicate from "./Predicate.ts";
 import { buildTree, treeError, type LevelSpec, type Tree } from "./internal/tree.ts";
 
 export type { DbTable, TableMeta };
@@ -86,8 +86,8 @@ export const resourceColumns = (resource: AnyResource): Record<string, DbColumn>
   // `Resource.attributeAnnotations` (an optional peer, outside this workspace)
   // reports an attribute with no annotations as a literal `undefined` entry;
   // the foreign `undefined` becomes an `Option` on the same expression.
-  R.getSomes(
-    R.map(Resource.attributeAnnotations(resource), (annotations) =>
+  Record.getSomes(
+    Record.map(Resource.attributeAnnotations(resource), (annotations) =>
       Option.liftPredicate(annotations?.[DB_COLUMN_KEY], isDbColumn),
     ),
   );
@@ -102,12 +102,15 @@ export const resourceColumns = (resource: AnyResource): Record<string, DbColumn>
  */
 export const resourceColumnBounds = (resource: AnyResource): Record<string, ColumnBounds> => {
   const fields: Schema.Struct.Fields = Resource.attributes(resource);
-  return R.getSomes(
-    R.map(resourceColumns(resource), (column, name) =>
-      Option.map(Option.flatMap(R.get(fields, name), numericBounds), (bounds): ColumnBounds => ({
-        column,
-        ...bounds,
-      })),
+  return Record.getSomes(
+    Record.map(resourceColumns(resource), (column, name) =>
+      Option.map(
+        Option.flatMap(Record.get(fields, name), numericBounds),
+        (bounds): ColumnBounds => ({
+          column,
+          ...bounds,
+        }),
+      ),
     ),
   );
 };
@@ -166,7 +169,7 @@ export const resourceAttributeProjections = (
 ): ReadonlyArray<ResourceAttributeProjection> => {
   const fields: Schema.Struct.Fields = Resource.attributes(resource);
   const columns = resourceColumns(resource);
-  return Arr.map(R.toEntries(fields), ([key, schema]) => ({
+  return Array.map(Record.toEntries(fields), ([key, schema]) => ({
     key,
     optional: Ast.isOptionalKey(schema),
     nullable: Ast.acceptsNull(schema),
@@ -334,13 +337,13 @@ export const defineResourceTree: <const S extends CheckedResourceTreeSpec<S, Rec
  * anything else none (the node it sits in becomes unknown, so it matches no
  * row).
  */
-export const filterLiteral = <A>(value: A): Option.Option<Predicate.Value> => {
+export const filterLiteral = <A>(value: A): Option.Option<FilterPredicate.Value> => {
   if (
-    P.isString(value) ||
-    P.isNumber(value) ||
-    P.isBigInt(value) ||
-    P.isBoolean(value) ||
-    P.isDate(value)
+    Predicate.isString(value) ||
+    Predicate.isNumber(value) ||
+    Predicate.isBigInt(value) ||
+    Predicate.isBoolean(value) ||
+    Predicate.isDate(value)
   ) {
     return Option.some(value);
   }
@@ -350,7 +353,7 @@ export const filterLiteral = <A>(value: A): Option.Option<Predicate.Value> => {
 /** How {@link predicateFromFilter} reads a filter. */
 export interface PredicateFromFilterOptions {
   /** A literal as a predicate value; defaults to {@link filterLiteral}. */
-  readonly literal?: <A>(field: string, value: A) => Option.Option<Predicate.Value>;
+  readonly literal?: <A>(field: string, value: A) => Option.Option<FilterPredicate.Value>;
 }
 
 /**
@@ -376,43 +379,45 @@ export interface PredicateFromFilterOptions {
 export const predicateFromFilter = (
   filter: Filter.Ast,
   options: PredicateFromFilterOptions = {},
-): Predicate.Predicate => {
+): FilterPredicate.Predicate => {
   const literal = options.literal ?? (<A>(_field: string, value: A) => filterLiteral(value));
   const values = <A>(field: string, list: ReadonlyArray<A>) =>
-    Option.all(Arr.map(list, (value) => literal(field, value)));
-  const go = (node: Filter.Ast): Predicate.Predicate =>
+    Option.all(Array.map(list, (value) => literal(field, value)));
+  const go = (node: Filter.Ast): FilterPredicate.Predicate =>
     Match.value(node).pipe(
       Match.tagsExhaustive({
         Compare: ({ op, field, value }) =>
           Option.match(literal(field, value), {
-            onNone: () => Predicate.unknown,
-            onSome: (v) => compareBy[op](field, v),
+            onNone: () => FilterPredicate.unknown,
+            onSome: (innerValue) => compareBy[op](field, innerValue),
           }),
         In: ({ field, values: list }) =>
           Option.match(values(field, list), {
-            onNone: () => Predicate.unknown,
-            onSome: (vs) => Predicate.isIn(field, vs),
+            onNone: () => FilterPredicate.unknown,
+            onSome: (vs) => FilterPredicate.isIn(field, vs),
           }),
         NotIn: ({ field, values: list }) =>
           Option.match(values(field, list), {
-            onNone: () => Predicate.unknown,
-            onSome: (vs) => Predicate.notIn(field, vs),
+            onNone: () => FilterPredicate.unknown,
+            onSome: (vs) => FilterPredicate.notIn(field, vs),
           }),
         IsNull: ({ field, negated }) =>
-          negated ? Predicate.not(Predicate.isNull(field)) : Predicate.isNull(field),
-        And: ({ members }) => Predicate.and(...Arr.map(members, go)),
-        Or: ({ members }) => Predicate.or(...Arr.map(members, go)),
-        Not: ({ member }) => Predicate.not(go(member)),
+          negated
+            ? FilterPredicate.not(FilterPredicate.isNull(field))
+            : FilterPredicate.isNull(field),
+        And: ({ members }) => FilterPredicate.and(...Array.map(members, go)),
+        Or: ({ members }) => FilterPredicate.or(...Array.map(members, go)),
+        Not: ({ member }) => FilterPredicate.not(go(member)),
       }),
     );
   return go(filter);
 };
 
 const compareBy = {
-  eq: Predicate.eq,
-  ne: Predicate.ne,
-  lt: Predicate.lt,
-  lte: Predicate.lte,
-  gt: Predicate.gt,
-  gte: Predicate.gte,
+  eq: FilterPredicate.eq,
+  ne: FilterPredicate.ne,
+  lt: FilterPredicate.lt,
+  lte: FilterPredicate.lte,
+  gt: FilterPredicate.gt,
+  gte: FilterPredicate.gte,
 } as const;

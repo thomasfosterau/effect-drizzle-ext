@@ -40,7 +40,7 @@ layer(suiteLayer, { excludeTestServices: true })("provisioning", (it) => {
         select column_name from information_schema.columns
         where table_schema = 'fixture' and table_name = 'widget' order by ordinal_position`;
       // `retired_at` is the second migration's column.
-      expect(columns.map((c) => c.column_name)).toEqual(["id", "slug", "retired_at"]);
+      expect(columns.map((column) => column.column_name)).toEqual(["id", "slug", "retired_at"]);
     }),
   );
 
@@ -68,7 +68,7 @@ layer(suiteLayer, { excludeTestServices: true })("provisioning", (it) => {
       expect(error).toBeInstanceOf(MigrationError);
       expect(error.message).toBe("migration '0002_broken' failed");
       // The first migration committed; the broken one's own CREATE rolled back with it.
-      expect(tables.map((t) => t.table_name)).toEqual(["t"]);
+      expect(tables.map((table) => table.table_name)).toEqual(["t"]);
     }),
   );
 });

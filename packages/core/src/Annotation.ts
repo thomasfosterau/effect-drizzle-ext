@@ -7,11 +7,11 @@
  * @module Annotation
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -181,10 +181,10 @@ export const dbColumnFor =
  * as no column rather than as a malformed one.
  */
 export const isDbColumn = (value: unknown): value is DbColumn =>
-  P.isObject(value) &&
-  P.isString(value["column"]) &&
-  P.isString(value["pg"]) &&
-  P.isBoolean(value["notNull"]);
+  Predicate.isObject(value) &&
+  Predicate.isString(value["column"]) &&
+  Predicate.isString(value["pg"]) &&
+  Predicate.isBoolean(value["notNull"]);
 
 /**
  * Read the db-column annotation off a schema at runtime. `Option.none()` when
@@ -307,7 +307,7 @@ export const readDbTable = <T extends object>(target: T): Option.Option<TableMet
 
 /** Whether a value is table metadata: an object whose `name` is a string. */
 const isTableMeta = (value: unknown): value is TableMeta =>
-  P.isObject(value) && P.isString(value["name"]);
+  Predicate.isObject(value) && Predicate.isString(value["name"]);
 
 // ── Numeric bounds (schema checks → CHECK-constraint metadata) ────────
 
@@ -347,7 +347,7 @@ const NEUTRAL_CHECK_INPUT: SchemaRepresentation.ToJsonSchema.CheckInput = {
  */
 const isFragment = (
   output: SchemaRepresentation.ToJsonSchema.CheckOutput,
-): output is JsonSchema.JsonSchema => P.isObject(output);
+): output is JsonSchema.JsonSchema => Predicate.isObject(output);
 
 /** The `representation.id` effect gives the `Schema.isInt()` filter. */
 const IS_INT_REPRESENTATION_ID = "effect/schema/isInt";
@@ -361,7 +361,7 @@ const IS_INT_REPRESENTATION_ID = "effect/schema/isInt";
  * declared safe-integer bound still counts.
  */
 const isIntTypeCheck = (check: SchemaAST.Check<never>): boolean =>
-  P.isObject(check.annotations?.representation) &&
+  Predicate.isObject(check.annotations?.representation) &&
   check.annotations.representation.id === IS_INT_REPRESENTATION_ID;
 
 /** The JSON-Schema fragment a check's `toJsonSchema` annotation exposes, if any. */
@@ -386,9 +386,9 @@ const checkFragment = (check: SchemaAST.Check<never>): Option.Option<JsonSchema.
 const mergeBounds = (fragment: JsonSchema.JsonSchema, bounds: NumericBounds): NumericBounds =>
   intersectBounds(
     bounds,
-    R.filter(
-      R.fromEntries(Arr.map(BOUND_KEYS, (key) => [key, fragment[key]] as const)),
-      P.isNumber,
+    Record.filter(
+      Record.fromEntries(Array.map(BOUND_KEYS, (key) => [key, fragment[key]] as const)),
+      Predicate.isNumber,
     ),
   );
 
@@ -403,12 +403,12 @@ const collectCheckBounds = (
   checks: Option.Option<ReadonlyArray<SchemaAST.Check<never>>>,
   bounds: NumericBounds,
 ): NumericBounds =>
-  Arr.reduce(
+  Array.reduce(
     Option.getOrElse(checks, () => []),
     bounds,
     (acc, check) => {
       // A FilterGroup nests its members under `checks`; recurse into them.
-      const nested = P.isTagged(check, "FilterGroup")
+      const nested = Predicate.isTagged(check, "FilterGroup")
         ? collectCheckBounds(Option.some(check.checks), acc)
         : acc;
       return Option.match(checkFragment(check), {
@@ -434,12 +434,12 @@ const collectCheckBounds = (
  */
 export const numericBounds = (schema: Schema.Constraint): Option.Option<NumericBounds> => {
   const { ast } = schema;
-  const bounds = Arr.reduce(
+  const bounds = Array.reduce(
     SchemaAST.isUnion(ast) ? ast.types : SchemaAST.isDeclaration(ast) ? ast.typeParameters : [],
     collectCheckBounds(Option.fromNullishOr(ast.checks), {}),
     (acc, member) => collectCheckBounds(Option.fromNullishOr(member.checks), acc),
   );
-  return Arr.some(BOUND_KEYS, (key) => bounds[key] !== undefined)
+  return Array.some(BOUND_KEYS, (key) => bounds[key] !== undefined)
     ? Option.some(bounds)
     : Option.none();
 };
@@ -491,9 +491,9 @@ export type FieldColumnsMetaOf<F extends Schema.Struct.Fields> = {
  */
 const underlyingSchema = (schema: Schema.Constraint): Option.Option<Schema.Constraint> => {
   if ("schema" in schema && Schema.isSchema(schema.schema)) return Option.some(schema.schema);
-  if (!("members" in schema) || !Arr.isArray(schema.members)) return Option.none();
-  return Arr.findFirst(
-    Arr.filter(schema.members, Schema.isSchema),
+  if (!("members" in schema) || !Array.isArray(schema.members)) return Option.none();
+  return Array.findFirst(
+    Array.filter(schema.members, Schema.isSchema),
     (member) => member.ast._tag !== "Null" && member.ast._tag !== "Undefined",
   );
 };
@@ -531,7 +531,7 @@ const columnSchema = (field: Schema.Constraint, depth = 0): Option.Option<Schema
  * is {@link FieldColumnsMetaOf}.
  */
 export const fieldColumns = (fields: Schema.Struct.Fields): Record<string, DbColumn> =>
-  R.getSomes(R.map(fields, (field) => Option.flatMap(columnSchema(field), readDbColumn)));
+  Record.getSomes(Record.map(fields, (field) => Option.flatMap(columnSchema(field), readDbColumn)));
 
 /**
  * Project a `Schema.Struct`'s per-field numeric bounds into plain data a
@@ -542,8 +542,8 @@ export const fieldColumns = (fields: Schema.Struct.Fields): Record<string, DbCol
  * `deriveFieldCheckConstraints`.
  */
 export const fieldColumnBounds = (fields: Schema.Struct.Fields): Record<string, ColumnBounds> =>
-  R.getSomes(
-    R.map(fields, (field) =>
+  Record.getSomes(
+    Record.map(fields, (field) =>
       Option.flatMap(columnSchema(field), (schema) =>
         Option.zipWith(
           readDbColumn(schema),
