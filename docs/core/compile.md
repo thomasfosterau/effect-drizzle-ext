@@ -41,7 +41,7 @@ const page = db
 const rows = yield * Option.match(c.limit, { onNone: () => page, onSome: (n) => page.limit(n) });
 ```
 
-It fails with `CompileError` on a field or relationship the target lacks, a path that names a whole nested struct, or a value that isn't a string, number, bigint, boolean or `DateTime`.
+It fails with `CompileError` on a field or relationship the target lacks, a path that names a whole nested struct, a value that isn't a string, number, bigint, boolean or `DateTime`, or a filter it has no SQL for (`Query`'s `relates` and `asAt`).
 
 ## Semantics
 

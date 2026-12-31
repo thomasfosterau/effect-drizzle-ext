@@ -71,25 +71,26 @@ const swap = (ids: Record.ReadonlyRecord<string, string>, value: unknown): unkno
 
 /** The filter tree with every fixture id in its values swapped for its uuid. */
 const swapExpr = (expr: Query.Expr): Query.Expr =>
-  Match.valueTags(expr, {
-    All: (node) => node,
-    Present: (node) => node,
-    Compare: (node) => ({ ...node, value: swap(uuids, node.value) }),
-    Text: (node) => ({
-      ...node,
-      // SAFETY: `swap` replaces only strings `uuids` knows and passes every
-      // other value through unchanged, so a string input stays a string.
-      value: swap(uuids, node.value) as string,
+  Match.value(expr).pipe(
+    Match.tags({
+      Compare: (node) => ({ ...node, value: swap(uuids, node.value) }),
+      Text: (node) => ({
+        ...node,
+        // SAFETY: `swap` replaces only strings `uuids` knows and passes every
+        // other value through unchanged, so a string input stays a string.
+        value: swap(uuids, node.value) as string,
+      }),
+      In: (node) => ({
+        ...node,
+        values: Array.map(node.values, (value) => swap(uuids, value)),
+      }),
+      Exists: (node) => ({ ...node, filter: swapExpr(node.filter) }),
+      Not: (node) => ({ ...node, filter: swapExpr(node.filter) }),
+      And: (node) => ({ ...node, filters: Array.map(node.filters, swapExpr) }),
+      Or: (node) => ({ ...node, filters: Array.map(node.filters, swapExpr) }),
     }),
-    In: (node) => ({
-      ...node,
-      values: Array.map(node.values, (value) => swap(uuids, value)),
-    }),
-    Exists: (node) => ({ ...node, filter: swapExpr(node.filter) }),
-    Not: (node) => ({ ...node, filter: swapExpr(node.filter) }),
-    And: (node) => ({ ...node, filters: Array.map(node.filters, swapExpr) }),
-    Or: (node) => ({ ...node, filters: Array.map(node.filters, swapExpr) }),
-  });
+    Match.orElse((node) => node),
+  );
 
 /** A row or instance's relationship fields, and its id, through `ids`. */
 const swapRelationships = (

@@ -30,9 +30,10 @@ catalog:
   "@testcontainers/postgresql": ^12.2.2
   # A dependency, not a peer: pure Schema helpers and `Query`, with no
   # service identity. Every 0.x line here exports identical declarations for what
-  # core imports; 0.5 is the first with `Query`'s `Exists`, and 0.13 is the one
+  # core imports, but for the filters 0.15 added to `Query`, which `Compile`
+  # refuses; 0.5 is the first with `Query`'s `Exists`, and 0.13 is the one
   # effect-domain 0.2 depends on, so one copy is installed.
-  "@thomasfosterau/effect-ext": ^0.5.0 || ^0.6.0 || ^0.13.0
+  "@thomasfosterau/effect-ext": ^0.5.0 || ^0.6.0 || ^0.13.0 || ^0.14.0 || ^0.15.0 || ^0.16.0 || ^0.17.0
   # effect-drizzle-ext-domain's kernel; 0.2.0 is the first release whose saves
   # carry the `History.Change` the adapter's tests pass.
   "@thomasfosterau/effect-domain": ^0.2.0

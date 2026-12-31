@@ -500,17 +500,16 @@ const targetOf = (scope: Scope, type: Type.Any, source: Source): Compile.Target 
 
 /** The field paths `expr` tests at its own level (an `Exists` tests another record's). */
 const pathsOf = (expr: Query.Expr): ReadonlyArray<string> =>
-  Match.valueTags(expr, {
-    All: () => [],
-    Compare: ({ field }) => [field],
-    In: ({ field }) => [field],
-    Text: ({ field }) => [field],
-    Present: ({ field }) => [field],
-    Exists: () => [],
-    And: ({ filters }) => Array.flatMap(filters, pathsOf),
-    Or: ({ filters }) => Array.flatMap(filters, pathsOf),
-    Not: ({ filter }) => pathsOf(filter),
-  });
+  Match.value(expr).pipe(
+    Match.tags({
+      Exists: () => [],
+      And: ({ filters }) => Array.flatMap(filters, pathsOf),
+      Or: ({ filters }) => Array.flatMap(filters, pathsOf),
+      Not: ({ filter }) => pathsOf(filter),
+    }),
+    // Every other filter but `All` tests one field, those of later effect-ext minors too.
+    Match.orElse((leaf) => ("field" in leaf ? [leaf.field] : [])),
+  );
 
 /**
  * `expr` for memory: each largest part that tests only SQL fields is a
@@ -527,19 +526,16 @@ const split = (
   if (!Array.some(pathsOf(expr), inMemory)) {
     return parts.eq(placeholder(expr), true);
   }
-  return Match.valueTags(expr, {
-    All: (all) => all,
-    Compare: (leaf) => leaf,
-    In: (leaf) => leaf,
-    Text: (leaf) => leaf,
-    Present: (leaf) => leaf,
-    Exists: (leaf) => leaf,
-    And: ({ filters }) =>
-      Query.and(...Array.map(filters, (each) => split(each, inMemory, placeholder))),
-    Or: ({ filters }) =>
-      Query.or(...Array.map(filters, (each) => split(each, inMemory, placeholder))),
-    Not: ({ filter }) => Query.not(split(filter, inMemory, placeholder)),
-  });
+  return Match.value(expr).pipe(
+    Match.tags({
+      And: ({ filters }) =>
+        Query.and(...Array.map(filters, (each) => split(each, inMemory, placeholder))),
+      Or: ({ filters }) =>
+        Query.or(...Array.map(filters, (each) => split(each, inMemory, placeholder))),
+      Not: ({ filter }) => Query.not(split(filter, inMemory, placeholder)),
+    }),
+    Match.orElse((leaf) => leaf),
+  );
 };
 
 const compileOrDie = <A>(
