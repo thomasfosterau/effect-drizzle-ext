@@ -33,8 +33,8 @@ const account = pgTable("versioned_row_spec", {
 });
 const accounts = makeVersionedRow({ table: account, CurrentTransaction, type: "account" });
 
-const A = "00000000-0000-4000-8000-0000000000c1";
-const B = "00000000-0000-4000-8000-0000000000c2";
+const firstText = "00000000-0000-4000-8000-0000000000c1";
+const secondText = "00000000-0000-4000-8000-0000000000c2";
 
 const exec = Effect.fn("versionedRow.exec")(function* (statement: ReturnType<typeof sql>) {
   yield* transact(Effect.flatMap(CurrentTransaction, (tx) => tx.execute(statement)));
@@ -68,15 +68,25 @@ integrationLayerWith(
     it.effect("inserts at version 0, bumps on each write, and loads row and version together", () =>
       inTestTransaction(
         Effect.gen(function* () {
-          expect(yield* accounts.insert(A, { name: "Ada" })).toEqual({ id: A, version: 0n });
+          expect(yield* accounts.insert(firstText, { name: "Ada" })).toEqual({
+            id: firstText,
+            version: 0n,
+          });
           expect(
-            yield* accounts.update({ id: A, patch: { name: "Ada L." }, expectedVersion: 0n }),
-          ).toEqual({ id: A, version: 1n });
-          expect(yield* accounts.update({ id: A, patch: {} })).toEqual({ id: A, version: 2n });
-          expect(yield* accounts.load(A)).toEqual(
-            Option.some({ id: A, name: "Ada L.", email: null, version: 2n }),
+            yield* accounts.update({
+              id: firstText,
+              patch: { name: "Ada L." },
+              expectedVersion: 0n,
+            }),
+          ).toEqual({ id: firstText, version: 1n });
+          expect(yield* accounts.update({ id: firstText, patch: {} })).toEqual({
+            id: firstText,
+            version: 2n,
+          });
+          expect(yield* accounts.load(firstText)).toEqual(
+            Option.some({ id: firstText, name: "Ada L.", email: null, version: 2n }),
           );
-          expect(yield* accounts.load(B)).toEqual(Option.none());
+          expect(yield* accounts.load(secondText)).toEqual(Option.none());
         }),
       ),
     );
@@ -85,21 +95,21 @@ integrationLayerWith(
       Effect.gen(function* () {
         yield* inTestTransaction(
           Effect.gen(function* () {
-            yield* accounts.insert(A, { name: "Ada", email: "ada@example.com" });
+            yield* accounts.insert(firstText, { name: "Ada", email: "ada@example.com" });
             // A refused insert aborts the transaction, so each runs in a savepoint.
-            const taken = yield* attemptInSavepoint(accounts.insert(A, { name: "Other" }));
-            expect(Option.map(Exit.findErrorOption(taken), (e) => e._tag)).toEqual(
+            const taken = yield* attemptInSavepoint(accounts.insert(firstText, { name: "Other" }));
+            expect(Option.map(Exit.findErrorOption(taken), (entry) => entry._tag)).toEqual(
               Option.some("NodeAlreadyExists"),
             );
           }),
         );
         yield* inTestTransaction(
           Effect.gen(function* () {
-            yield* accounts.insert(A, { name: "Ada", email: "ada@example.com" });
+            yield* accounts.insert(firstText, { name: "Ada", email: "ada@example.com" });
             const duplicate = yield* attemptInSavepoint(
-              accounts.insert(B, { name: "Bea", email: "ada@example.com" }),
+              accounts.insert(secondText, { name: "Bea", email: "ada@example.com" }),
             );
-            expect(Option.map(Exit.findErrorOption(duplicate), (e) => e._tag)).toEqual(
+            expect(Option.map(Exit.findErrorOption(duplicate), (entry) => entry._tag)).toEqual(
               Option.some("UniqueViolation"),
             );
           }),
@@ -110,34 +120,34 @@ integrationLayerWith(
     it.effect("writes nothing under a stale precondition, and reports an unknown id", () =>
       inTestTransaction(
         Effect.gen(function* () {
-          yield* accounts.insert(A, { name: "Ada" });
-          yield* accounts.update({ id: A, patch: { name: "Ada L." } });
+          yield* accounts.insert(firstText, { name: "Ada" });
+          yield* accounts.update({ id: firstText, patch: { name: "Ada L." } });
           const stale = yield* Effect.exit(
-            accounts.update({ id: A, patch: { name: "Lost" }, expectedVersion: 0n }),
+            accounts.update({ id: firstText, patch: { name: "Lost" }, expectedVersion: 0n }),
           );
           expect(Exit.findErrorOption(stale)).toEqual(
             Option.some(
               expect.objectContaining({ _tag: "StaleVersion", expected: 0n, current: 1n }),
             ),
           );
-          expect(yield* tagOf(accounts.delete(A, { expectedVersion: 0n }))).toEqual(
+          expect(yield* tagOf(accounts.delete(firstText, { expectedVersion: 0n }))).toEqual(
             Option.some("StaleVersion"),
           );
-          expect(Option.map(yield* accounts.load(A), (row) => row.name)).toEqual(
+          expect(Option.map(yield* accounts.load(firstText), (row) => row.name)).toEqual(
             Option.some("Ada L."),
           );
-          expect(yield* tagOf(accounts.update({ id: B, patch: {} }))).toEqual(
+          expect(yield* tagOf(accounts.update({ id: secondText, patch: {} }))).toEqual(
             Option.some("NodeNotFound"),
           );
-          expect(yield* tagOf(accounts.update({ id: B, patch: {}, expectedVersion: 0n }))).toEqual(
-            Option.some("NodeNotFound"),
-          );
-          expect(yield* accounts.delete(A, { expectedVersion: 1n })).toEqual({
-            id: A,
+          expect(
+            yield* tagOf(accounts.update({ id: secondText, patch: {}, expectedVersion: 0n })),
+          ).toEqual(Option.some("NodeNotFound"));
+          expect(yield* accounts.delete(firstText, { expectedVersion: 1n })).toEqual({
+            id: firstText,
             version: 1n,
           });
-          expect(yield* accounts.load(A)).toEqual(Option.none());
-          expect(yield* tagOf(accounts.delete(A))).toEqual(Option.some("NodeNotFound"));
+          expect(yield* accounts.load(firstText)).toEqual(Option.none());
+          expect(yield* tagOf(accounts.delete(firstText))).toEqual(Option.some("NodeNotFound"));
         }),
       ),
     );
@@ -146,11 +156,11 @@ integrationLayerWith(
       it.effect("let the first write and fail the second StaleVersion", () =>
         Effect.gen(function* () {
           yield* Effect.addFinalizer(() =>
-            Effect.orDie(exec(sql`DELETE FROM versioned_row_spec WHERE id = ${A}`)),
+            Effect.orDie(exec(sql`DELETE FROM versioned_row_spec WHERE id = ${firstText}`)),
           );
           // The block's pool and a second one: two connections, real transactions that commit.
           const second = yield* separateDatabase(database);
-          yield* transact(accounts.insert(A, { name: "Ada" }));
+          yield* transact(accounts.insert(firstText, { name: "Ada" }));
           // The first holds the row lock until released; the second blocks on it,
           // then re-checks the version the first moved.
           const locked = yield* Deferred.make<void>();
@@ -158,7 +168,11 @@ integrationLayerWith(
           const held = yield* Effect.forkChild(
             transact(
               Effect.gen(function* () {
-                yield* accounts.update({ id: A, patch: { name: "First" }, expectedVersion: 0n });
+                yield* accounts.update({
+                  id: firstText,
+                  patch: { name: "First" },
+                  expectedVersion: 0n,
+                });
                 yield* Deferred.succeed(locked, undefined);
                 yield* Deferred.await(release);
               }),
@@ -167,14 +181,18 @@ integrationLayerWith(
           yield* Deferred.await(locked);
           const racing = yield* Effect.forkChild(
             transact(
-              tagOf(accounts.update({ id: A, patch: { name: "Second" }, expectedVersion: 0n })),
+              tagOf(
+                accounts.update({ id: firstText, patch: { name: "Second" }, expectedVersion: 0n }),
+              ),
             ).pipe(Effect.provideContext(second)),
           );
           yield* awaitLockWaiter;
           yield* Deferred.succeed(release, undefined);
           yield* Fiber.join(held);
           expect(yield* Fiber.join(racing)).toEqual(Option.some("StaleVersion"));
-          const loaded = yield* transact(accounts.load(A)).pipe(Effect.provideContext(second));
+          const loaded = yield* transact(accounts.load(firstText)).pipe(
+            Effect.provideContext(second),
+          );
           expect(Option.map(loaded, (row) => [row.name, row.version])).toEqual(
             Option.some(["First", 1n]),
           );

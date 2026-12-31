@@ -10,7 +10,7 @@
 import { bytea } from "@thomasfosterau/effect-drizzle-ext/Columns";
 import { sql, type AnyRelations, type SQL } from "drizzle-orm";
 import { jsonb, type PgTable } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
@@ -144,13 +144,13 @@ export const makeDocumentStore = <Document, I, Relations extends AnyRelations>(c
   const decode = Schema.decodeUnknownEffect(config.document);
 
   const getMany = Effect.fn("Documents.getMany")(function* (hashes: ReadonlyArray<string>) {
-    const valid = Arr.dedupe(Arr.filter(hashes, isDocumentHash));
-    if (!Arr.isReadonlyArrayNonEmpty(valid)) return HashMap.empty<DocumentHash, Document>();
+    const valid = Array.dedupe(Array.filter(hashes, isDocumentHash));
+    if (!Array.isReadonlyArrayNonEmpty(valid)) return HashMap.empty<DocumentHash, Document>();
     const tx = yield* CurrentTransaction;
     const rows = yield* tx
       .select({ hash: hashText, document })
       .from(table)
-      .where(sql`${hash} IN (${sql.join(Arr.map(valid, hashKey), sql`, `)})`)
+      .where(sql`${hash} IN (${sql.join(Array.map(valid, hashKey), sql`, `)})`)
       .limit(valid.length);
     const entries = yield* Effect.forEach(
       rows,
@@ -163,10 +163,12 @@ export const makeDocumentStore = <Document, I, Relations extends AnyRelations>(c
             (error) =>
               new StoredDocumentInvalid({ hash: key, message: error.message, cause: error }),
           );
+
           return [key, value] as const;
         }),
       { concurrency: 1 },
     );
+
     return HashMap.fromIterable(entries);
   });
 
@@ -181,12 +183,13 @@ export const makeDocumentStore = <Document, I, Relations extends AnyRelations>(c
         .onConflictDoNothing()
         .returning({ hash: hashText });
       const fresh = yield* Effect.orDie(decodeHashRows(inserted));
-      if (Arr.isReadonlyArrayNonEmpty(fresh)) return { hash: fresh[0].hash, inserted: true };
+      if (Array.isReadonlyArrayNonEmpty(fresh)) return { hash: fresh[0].hash, inserted: true };
       const seen = yield* tx.execute(
         sql`SELECT encode(digest(${asJsonb(text)}::text, 'sha256'), 'hex') AS hash`,
       );
       const [row] = yield* Effect.orDie(decodeHashRows(seen.rows));
       if (row === undefined) return yield* Effect.die("Documents.put: digest returned no row");
+
       return { hash: row.hash, inserted: false };
     }),
     get: (key) =>

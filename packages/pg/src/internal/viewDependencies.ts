@@ -7,10 +7,10 @@
  */
 
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { drizzleKit, type SchemaDiffError, type SchemaModule } from "./migrationDrift.ts";
 
@@ -86,11 +86,11 @@ export class ViewDependencyError extends Schema.TaggedError<ViewDependencyError>
   },
 ) {
   override get message(): string {
-    const grouped = Arr.groupBy(this.edges, (edge) => edge.from);
-    const listed = Arr.sort(
-      R.toEntries(grouped).map(
+    const grouped = Array.groupBy(this.edges, (edge) => edge.from);
+    const listed = Array.sort(
+      Record.toEntries(grouped).map(
         ([from, group]) =>
-          `  ${from} selects from ${Arr.sort(
+          `  ${from} selects from ${Array.sort(
             group.map((edge) => edge.to),
             Order.String,
           ).join(", ")}`,
@@ -138,11 +138,12 @@ export const checkViewDependencies = Effect.fn("Tooling.checkViewDependencies")(
     const empty = yield* drizzleKit(() => generateDrizzleJson({}));
     const views = parseViewDefinitions(yield* drizzleKit(() => generateMigration(empty, cur)));
     const edges = findViewEdges(views);
-    if (Arr.isReadonlyArrayNonEmpty(edges)) {
+    if (Array.isReadonlyArrayNonEmpty(edges)) {
       return yield* new ViewDependencyError({
         edges: edges.map((edge) => ({ from: viewKey(edge.from), to: viewKey(edge.to) })),
       });
     }
+
     return { viewCount: views.length };
   },
 );

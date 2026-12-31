@@ -7,7 +7,7 @@
  */
 
 import { generateDrizzleJson, generateMigration, reconstruct } from "drizzle-kit/api-postgres";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HashMap from "effect/HashMap";
@@ -18,8 +18,8 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { ChildProcess } from "effect/process";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
@@ -157,7 +157,7 @@ const traverse = (
   entries: ReadonlyArray<SnapshotEntry>,
 ): Traversal => {
   const byId = HashMap.fromIterable(
-    Arr.map(entries, (entry) => [entry.snapshot.id, entry] as const),
+    Array.map(entries, (entry) => [entry.snapshot.id, entry] as const),
   );
   // The DFS colouring, shared across successive starts so a node left `done` stays done.
   const state = MutableHashMap.empty<string, "visiting" | "done">();
@@ -179,13 +179,13 @@ const traverse = (
       onSome: (entry) => entry.snapshot.prevIds,
     });
     // `findFirst` stops at the first cycle, leaving this node `visiting`.
-    const cycle = Arr.findFirst(prevIds, (prevId) => visit(prevId, next));
+    const cycle = Array.findFirst(prevIds, (prevId) => visit(prevId, next));
     if (Option.isNone(cycle)) MutableHashMap.set(state, id, "done");
     return cycle;
   };
 
   // Stop at the first start whose walk finds a cycle.
-  const cycle = Arr.findFirst(starts, (start) => visit(start.snapshot.id, []));
+  const cycle = Array.findFirst(starts, (start) => visit(start.snapshot.id, []));
   return { reachable, cycle };
 };
 
@@ -199,19 +199,19 @@ export const checkDagIntegrity = (entries: ReadonlyArray<SnapshotEntry>): Readon
   const issues: Array<string> = [];
 
   const duplicates = findDuplicateIds(entries);
-  if (Arr.isReadonlyArrayNonEmpty(duplicates)) {
+  if (Array.isReadonlyArrayNonEmpty(duplicates)) {
     issues.push(
       `${duplicates.length} migration snapshot(s) share an \`id\` with an earlier snapshot — every ` +
-        `snapshot must have a unique id: ${duplicates.map((d) => d.dir).join(", ")}.\n` +
+        `snapshot must have a unique id: ${duplicates.map((duplicate) => duplicate.dir).join(", ")}.\n` +
         "`drizzle-kit generate` never produces this; check for a copied or hand-edited snapshot.json.",
     );
   }
 
   const dangling = findDanglingParents(entries);
-  if (Arr.isReadonlyArrayNonEmpty(dangling)) {
+  if (Array.isReadonlyArrayNonEmpty(dangling)) {
     issues.push(
       `${dangling.length} \`prevIds\` entry(ies) name a parent snapshot id that no committed ` +
-        `snapshot has: ${dangling.map((d) => `${d.dir} -> ${d.prevId}`).join(", ")}.\n` +
+        `snapshot has: ${dangling.map((data) => `${data.dir} -> ${data.prevId}`).join(", ")}.\n` +
         "The migrations directory may be missing a file, or a snapshot.json was hand-edited.",
     );
   }
@@ -220,9 +220,9 @@ export const checkDagIntegrity = (entries: ReadonlyArray<SnapshotEntry>): Readon
   if (heads.length !== 1) {
     issues.push(
       `Expected exactly 1 head in the migration snapshot DAG, found ${heads.length}` +
-        (Arr.isReadonlyArrayNonEmpty(heads) ? `: ${heads.map((h) => h.dir).join(", ")}` : "") +
+        (Array.isReadonlyArrayNonEmpty(heads) ? `: ${heads.map((h) => h.dir).join(", ")}` : "") +
         ".\n" +
-        (Arr.isReadonlyArrayNonEmpty(heads)
+        (Array.isReadonlyArrayNonEmpty(heads)
           ? "Two or more migrations were generated from the same parent snapshot and both merged " +
             "without a later migration's `prevIds` reconverging them (a snapshot-chain fork). " +
             "Fix: rebase and regenerate, so the new migration's `prevIds` lists every outstanding head."
@@ -245,10 +245,10 @@ export const checkDagIntegrity = (entries: ReadonlyArray<SnapshotEntry>): Readon
   }
 
   const orphaned = entries.filter((entry) => !MutableHashSet.has(reachable, entry.snapshot.id));
-  if (Arr.isReadonlyArrayNonEmpty(orphaned)) {
+  if (Array.isReadonlyArrayNonEmpty(orphaned)) {
     issues.push(
       `${orphaned.length} migration snapshot(s) are not reachable from the DAG head(s) via ` +
-        `\`prevIds\`: ${orphaned.map((o) => o.dir).join(", ")}.\n` +
+        `\`prevIds\`: ${orphaned.map((snapshotEntry) => snapshotEntry.dir).join(", ")}.\n` +
         "A deploy that regenerates against the lexicographically-latest snapshot would silently " +
         "drop these branches' schema changes.",
     );
@@ -280,7 +280,7 @@ export const checkBaseAncestry = (
 ): ReadonlyArray<string> => {
   const baseDirs = HashSet.fromIterable(base.dirs);
   const added = entries.filter((entry) => !HashSet.has(baseDirs, entry.dir));
-  if (Arr.isReadonlyArrayEmpty(added) || Option.isNone(base.head)) return [];
+  if (Array.isReadonlyArrayEmpty(added) || Option.isNone(base.head)) return [];
   const head = base.head.value;
   if (entries.some((entry) => entry.snapshot.id === head.snapshot.id)) return [];
   return [
@@ -356,7 +356,7 @@ const readLocal = Effect.fn("Tooling.readLocal")(function* (
 > {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const names = Arr.sort(
+  const names = Array.sort(
     (yield* fs.readDirectory(migrationsDir)).filter((name) => MIGRATION_DIR.test(name)),
     Order.String,
   );
@@ -370,10 +370,12 @@ const readLocal = Effect.fn("Tooling.readLocal")(function* (
         const file = path.join(migrationsDir, dir, "snapshot.json");
         if (!(yield* fs.exists(file))) return [];
         const raw = yield* parseSnapshot(file, yield* fs.readFileString(file));
+
         return [toEntry(dir, raw)];
       }),
     { concurrency: 1 },
   );
+
   return { dirs, entries: entries.flat() };
 });
 
@@ -446,7 +448,8 @@ export const readBaseMigrations = Effect.fn("Tooling.readBaseMigrations")(functi
     yield* git(base, ["fetch", "--depth=1", "origin", base.ref.replace(/^origin\//, "")]);
   }
   const listing = yield* git(base, ["ls-tree", "--name-only", base.ref, `${base.migrationsPath}/`]);
-  const dirs = Arr.sort(
+
+  const dirs = Array.sort(
     listing
       .split("\n")
       .map((line) => line.trim().split("/").at(-1) ?? "")
@@ -465,7 +468,7 @@ export const readBaseMigrations = Effect.fn("Tooling.readBaseMigrations")(functi
  * every other failure is broken input and stays a defect.
  */
 const isAmbiguousDiff = (cause: unknown): boolean =>
-  P.isError(cause) && cause.message.includes("was called without a HintsHandler");
+  Predicate.isError(cause) && cause.message.includes("was called without a HintsHandler");
 
 const checkZeroDrift = Effect.fn("Tooling.checkZeroDrift")(function* (
   schema: MigrationDriftOptions["schema"],
@@ -487,7 +490,7 @@ const checkZeroDrift = Effect.fn("Tooling.checkZeroDrift")(function* (
         ? Option.some(
             drizzleKit(() =>
               reconstruct(
-                R.fromEntries(Arr.map(entries, (each) => [each.dir, each.raw])),
+                Record.fromEntries(Array.map(entries, (each) => [each.dir, each.raw])),
                 entry.snapshot.id,
               ),
             ),
@@ -513,7 +516,7 @@ const checkZeroDrift = Effect.fn("Tooling.checkZeroDrift")(function* (
   const prev = yield* prevState.value;
   return yield* drizzleKit(() => generateMigration(prev, cur)).pipe(
     Effect.map((statements) =>
-      Arr.isReadonlyArrayNonEmpty(statements)
+      Array.isReadonlyArrayNonEmpty(statements)
         ? [
             `Schema drift detected against the latest committed migration snapshot (${where}): ` +
               `${statements.length} statement(s) would be generated:\n\n` +
@@ -605,12 +608,19 @@ export const checkMigrationDrift = Effect.fn("Tooling.checkMigrationDrift")(func
   );
   const structural = [
     ...checkDagIntegrity(entries),
-    ...Option.match(base, { onNone: () => [], onSome: (b) => checkBaseAncestry(entries, b) }),
+    ...Option.match(base, {
+      onNone: () => [],
+      onSome: (baseMigrations) => checkBaseAncestry(entries, baseMigrations),
+    }),
   ];
-  const latest = Arr.findFirst(entries.toReversed(), (entry) => dirs.includes(entry.dir));
-  const issues = Arr.isReadonlyArrayNonEmpty(structural)
+  const latest = Array.findFirst(entries.toReversed(), (entry) => dirs.includes(entry.dir));
+  const issues = Array.isReadonlyArrayNonEmpty(structural)
     ? structural
     : yield* checkZeroDrift(options.schema, entries, latest, options.migrationsDir);
-  if (Arr.isReadonlyArrayNonEmpty(issues)) return yield* new MigrationDriftError({ issues });
-  return { snapshots: entries.length, baseRef: Option.map(base, (b) => b.ref) };
+  if (Array.isReadonlyArrayNonEmpty(issues)) return yield* new MigrationDriftError({ issues });
+
+  return {
+    snapshots: entries.length,
+    baseRef: Option.map(base, (baseMigrations) => baseMigrations.ref),
+  };
 });

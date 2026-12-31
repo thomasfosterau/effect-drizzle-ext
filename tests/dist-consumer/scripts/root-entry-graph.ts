@@ -22,7 +22,7 @@
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HashSet from "effect/HashSet";
@@ -84,13 +84,13 @@ const describeChain = (root: string, chain: ReadonlyArray<string>, path: Path.Pa
  */
 const nextFiles = (
   root: string,
-  chain: Arr.NonEmptyReadonlyArray<string>,
+  chain: Array.NonEmptyReadonlyArray<string>,
   source: string,
   path: Path.Path,
 ): Effect.Effect<ReadonlyArray<string>, DrizzleReachedError> => {
-  const file = Arr.lastNonEmpty(chain);
+  const file = Array.lastNonEmpty(chain);
   const specifiers = specifiersOf(source);
-  return Option.match(Arr.findFirst(specifiers, isDrizzle), {
+  return Option.match(Array.findFirst(specifiers, isDrizzle), {
     onNone: () =>
       Effect.succeed(
         specifiers
@@ -109,11 +109,11 @@ const nextFiles = (
 /** Reads `chain`'s last file, failing with the chain that named it when it is missing. */
 const readModule = Effect.fnUntraced(function* (
   root: string,
-  chain: Arr.NonEmptyReadonlyArray<string>,
+  chain: Array.NonEmptyReadonlyArray<string>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const file = Arr.lastNonEmpty(chain);
+  const file = Array.lastNonEmpty(chain);
   return yield* fs.readFileString(file).pipe(
     Effect.mapError(
       (cause) =>
@@ -131,7 +131,7 @@ const readModule = Effect.fnUntraced(function* (
  */
 const visit = Effect.fnUntraced(function* (
   root: string,
-  chain: Arr.NonEmptyReadonlyArray<string>,
+  chain: Array.NonEmptyReadonlyArray<string>,
   seen: HashSet.HashSet<string>,
   allowed: HashSet.HashSet<string>,
 ): Effect.fn.Return<

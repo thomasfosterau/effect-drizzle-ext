@@ -65,18 +65,18 @@ const target: Compile.Target = {
 };
 
 const dialect = new PgDialect();
-const f = Query.fields<Post>();
+const fields = Query.fields<Post>();
 
 const compiled = (query: Query.Query<Post>, options?: Compile.Options) =>
-  Result.getOrThrowWith(Compile.compile(query, target, options), (e) => e);
+  Result.getOrThrowWith(Compile.compile(query, target, options), (error) => error);
 
 const render = (fragment: SQL) => dialect.sqlToQuery(fragment);
 
 const whereOf = (query: Query.Query<Post>, options?: Compile.Options) =>
   render(Option.getOrElse(compiled(query, options).where, () => expect.unreachable("no where")));
 
-const whereSql = (c: Compile.Compiled) =>
-  render(Option.getOrElse(c.where, () => expect.unreachable("no where")));
+const whereSql = (current: Compile.Compiled) =>
+  render(Option.getOrElse(current.where, () => expect.unreachable("no where")));
 
 /** A filter over fields `Post` doesn't declare, as a decoded request could carry. */
 const raw = (expr: Query.Expr): Query.Filter<Post> => expr;
@@ -84,49 +84,56 @@ const raw = (expr: Query.Expr): Query.Filter<Post> => expr;
 const failure = (query: Query.Query<Post>, options?: Compile.Options) =>
   Result.match(Compile.compile(query, target, options), {
     onSuccess: () => expect.unreachable("expected a CompileError"),
-    onFailure: (e) => ({ reason: e.reason, path: e.path, message: e.message }),
+    onFailure: (error) => ({ reason: error.reason, path: error.path, message: error.message }),
   });
 
 describe("Compile.compile", () => {
   it("leaves an unfiltered query without a WHERE", () => {
-    const c = compiled(pipe(Query.make<Post>(), Query.skip(2), Query.take(3)));
-    expect(Option.isNone(c.where)).toBe(true);
-    expect(c.orderBy).toEqual([]);
-    expect(c.offset).toBe(2);
-    expect(c.limit).toEqual(Option.some(3));
+    const compiledResult = compiled(pipe(Query.make<Post>(), Query.skip(2), Query.take(3)));
+    expect(Option.isNone(compiledResult.where)).toBe(true);
+    expect(compiledResult.orderBy).toEqual([]);
+    expect(compiledResult.offset).toBe(2);
+    expect(compiledResult.limit).toEqual(Option.some(3));
   });
 
   it("compares strings by code point and binds through the column", () => {
-    expect(whereOf(Query.where(Query.make<Post>(), f.gt("title", "m"))).sql).toBe(
+    expect(whereOf(Query.where(Query.make<Post>(), fields.gt("title", "m"))).sql).toBe(
       '("post"."title")::text COLLATE "C" > $1',
     );
-    expect(whereOf(Query.where(Query.make<Post>(), f.eq("rank", 3))).sql).toBe(
+    expect(whereOf(Query.where(Query.make<Post>(), fields.eq("rank", 3))).sql).toBe(
       '"post"."rank" = $1',
     );
   });
 
   it("reads a uuid as text for equality and lists", () => {
-    const eq = whereOf(Query.where(Query.make<Post>(), f.eq("id", "x")));
+    const eq = whereOf(Query.where(Query.make<Post>(), fields.eq("id", "x")));
     expect(eq.sql).toBe('("post"."id")::text = $1');
-    const list = whereOf(Query.where(Query.make<Post>(), f.oneOf("id", ["a", "b"])));
+    const list = whereOf(Query.where(Query.make<Post>(), fields.oneOf("id", ["a", "b"])));
     expect(list.sql).toBe('("post"."id")::text in ($1, $2)');
     expect(list.params).toEqual(["a", "b"]);
   });
 
   it("pushes Not to the leaves, two-valued", () => {
     const where = whereOf(
-      Query.where(Query.make<Post>(), Query.not(Query.and(f.eq("rank", 1), f.isSome("rank")))),
+      Query.where(
+        Query.make<Post>(),
+        Query.not(Query.and(fields.eq("rank", 1), fields.isSome("rank"))),
+      ),
     );
     expect(where.sql).toBe('(("post"."rank" = $1) is not true or "post"."rank" is null)');
     expect(whereOf(Query.where(Query.make<Post>(), Query.not(Query.or<Post>()))).sql).toBe("true");
-    expect(whereOf(Query.where(Query.make<Post>(), f.oneOf("rank", []))).sql).toBe("false");
+    expect(whereOf(Query.where(Query.make<Post>(), fields.oneOf("rank", []))).sql).toBe("false");
   });
 
   it("renders text tests without LIKE", () => {
     const where = whereOf(
       Query.where(
         Query.make<Post>(),
-        Query.or(f.contains("title", "%"), f.startsWith("title", "a"), f.endsWith("title", "z")),
+        Query.or(
+          fields.contains("title", "%"),
+          fields.startsWith("title", "a"),
+          fields.endsWith("title", "z"),
+        ),
       ),
     );
     expect(where.sql).toBe(
@@ -136,7 +143,7 @@ describe("Compile.compile", () => {
 
   it("encodes a DateTime as a Date, or as the caller says", () => {
     const at = DateTime.makeUnsafe("2026-01-01T00:00:00Z");
-    const query = Query.where(Query.make<Post>(), f.lt("publishedAt", at));
+    const query = Query.where(Query.make<Post>(), fields.lt("publishedAt", at));
     expect(whereOf(query).params).toEqual(["2026-01-01T00:00:00.000Z"]);
     expect(whereOf(query, { encode: () => "epoch" }).params).toEqual(["epoch"]);
   });
@@ -146,8 +153,8 @@ describe("Compile.compile", () => {
       Query.where(
         Query.make<Post>(),
         Query.and(
-          f.exists("author", Query.fields<Author>().eq("name", "Ada")),
-          Query.not(f.exists("parent", Query.all)),
+          fields.exists("author", Query.fields<Author>().eq("name", "Ada")),
+          Query.not(fields.exists("parent", Query.all)),
         ),
       ),
     );
@@ -157,32 +164,32 @@ describe("Compile.compile", () => {
   });
 
   it("reads a nested struct's field through a scalar subquery", () => {
-    const c = compiled(
+    const compiledResult = compiled(
       pipe(
         Query.make<Post>(),
-        Query.where(f.isNone("meta.note")),
-        Query.orderBy(f.desc("meta.note")),
+        Query.where(fields.isNone("meta.note")),
+        Query.orderBy(fields.desc("meta.note")),
       ),
     );
-    expect(whereSql(c).sql).toBe(
+    expect(whereSql(compiledResult).sql).toBe(
       '(select "post_meta"."note" from "post_meta" where "post_meta"."post_id" = "post"."id") is null',
     );
-    expect(render(c.orderBy[0] ?? sql``).sql).toBe(
+    expect(render(compiledResult.orderBy[0] ?? sql``).sql).toBe(
       '((select "post_meta"."note" from "post_meta" where "post_meta"."post_id" = "post"."id"))::text COLLATE "C" desc nulls last',
     );
   });
 
   it("closes the order on the tiebreak and starts a page after a cursor", () => {
-    const query = Query.orderBy(f.desc("rank"))(Query.make<Post>());
-    const c = compiled(query, {
+    const query = Query.orderBy(fields.desc("rank"))(Query.make<Post>());
+    const compiledResult = compiled(query, {
       tiebreak: ["title"],
       after: { rank: Option.some(3), title: Option.some("m") },
     });
-    expect(c.orderBy.map((term) => render(term).sql)).toEqual([
+    expect(compiledResult.orderBy.map((term) => render(term).sql)).toEqual([
       '"post"."rank" desc nulls last',
       '("post"."title")::text COLLATE "C" asc',
     ]);
-    expect(whereSql(c).sql).toBe(
+    expect(whereSql(compiledResult).sql).toBe(
       '((("post"."rank" < $1 or "post"."rank" is null)) or ("post"."rank" = $2 and ("post"."title")::text COLLATE "C" > $3))',
     );
     const fromNone = compiled(query, {
@@ -192,7 +199,7 @@ describe("Compile.compile", () => {
     expect(whereSql(fromNone).sql).toBe(
       '((false) or ("post"."rank" is null and ("post"."title")::text COLLATE "C" > $1))',
     );
-    const ascending = compiled(Query.orderBy(f.asc("rank"))(Query.make<Post>()), {
+    const ascending = compiled(Query.orderBy(fields.asc("rank"))(Query.make<Post>()), {
       after: { rank: Option.none() },
     });
     expect(whereSql(ascending).sql).toBe('(("post"."rank" is not null))');
@@ -200,7 +207,7 @@ describe("Compile.compile", () => {
   });
 
   it("sorts a key that can't be NULL without a NULLS clause", () => {
-    const query = Query.orderBy(f.desc("title"), f.asc("rank"))(Query.make<Post>());
+    const query = Query.orderBy(fields.desc("title"), fields.asc("rank"))(Query.make<Post>());
     expect(compiled(query).orderBy.map((term) => render(term).sql)).toEqual([
       '("post"."title")::text COLLATE "C" desc',
       '"post"."rank" asc nulls first',
@@ -216,11 +223,11 @@ describe("Compile.compile", () => {
       qb.select({ id: post.id, title: post.title }).from(post),
     );
     const viewTarget: Compile.Target = { fields: getColumns(view) };
-    const query = Query.orderBy(f.asc("title"))(Query.make<Post>());
+    const query = Query.orderBy(fields.asc("title"))(Query.make<Post>());
     const orderOf = (options?: Compile.Options) =>
       Result.match(Compile.compile(query, viewTarget, options), {
         onFailure: (error) => expect.unreachable(error.message),
-        onSuccess: (c) => c.orderBy.map((term) => render(term).sql),
+        onSuccess: (current) => current.orderBy.map((term) => render(term).sql),
       });
     expect(orderOf()).toEqual(['("post_view"."title")::text COLLATE "C" asc nulls first']);
     expect(orderOf({ notNull: ["title"] })).toEqual([
@@ -229,14 +236,14 @@ describe("Compile.compile", () => {
   });
 
   it("leads a page with a bound on the first key an index can seek to", () => {
-    const ascending = compiled(Query.orderBy(f.asc("rank"))(Query.make<Post>()), {
+    const ascending = compiled(Query.orderBy(fields.asc("rank"))(Query.make<Post>()), {
       tiebreak: ["title"],
       after: { rank: Option.some(3), title: Option.some("m") },
     });
     expect(whereSql(ascending).sql).toBe(
       '"post"."rank" >= $1 and (("post"."rank" > $2) or ("post"."rank" = $3 and ("post"."title")::text COLLATE "C" > $4))',
     );
-    const descending = compiled(Query.orderBy(f.desc("title"))(Query.make<Post>()), {
+    const descending = compiled(Query.orderBy(fields.desc("title"))(Query.make<Post>()), {
       after: { title: Option.some("m") },
     });
     expect(whereSql(descending).sql).toBe(
@@ -297,7 +304,7 @@ describe("Compile.compile", () => {
 
 describe("Compile.cursor", () => {
   it("reads the sort and tiebreak paths as Query.run does", () => {
-    const query = Query.orderBy(f.asc("meta.note"), f.desc("rank"))(Query.make<Post>());
+    const query = Query.orderBy(fields.asc("meta.note"), fields.desc("rank"))(Query.make<Post>());
     const record: Post = {
       id: "p-1",
       title: "t",

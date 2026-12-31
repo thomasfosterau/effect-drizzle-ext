@@ -83,6 +83,7 @@ const locateRejection = Effect.fn("locate.rejection")(function* <A, E>(
   write: Effect.Effect<A, E, "Database">,
 ) {
   const attempt = yield* attemptInSavepoint(write);
+
   assert(Exit.isFailure(attempt), "unreachable: the write should have failed");
   return database.locate(attempt.cause);
 });

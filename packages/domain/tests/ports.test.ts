@@ -24,7 +24,7 @@ import {
 import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
 import { Outbox as OutboxPort } from "@thomasfosterau/effect-domain/Outbox";
 import type * as PgOutbox from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -32,7 +32,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -103,7 +103,7 @@ const EPOCH = DateTime.makeUnsafe(0);
 const headOf = (versions: Versions) => ({
   version: BigInt(versions.length - 1),
   action: Option.getOrElse(
-    Option.map(Arr.last(versions), (last) => last.action),
+    Option.map(Array.last(versions), (last) => last.action),
     () => "create" as const,
   ),
   timestamp: EPOCH,
@@ -116,7 +116,7 @@ const append =
 
 const stateAt = (versions: Versions, index: number): Row =>
   Option.getOrElse(
-    Option.map(Arr.get(versions, index), (entry) => entry.state),
+    Option.map(Array.get(versions, index), (entry) => entry.state),
     () => EMPTY,
   );
 
@@ -127,6 +127,7 @@ const makeFakeChain = Effect.fnUntraced(function* () {
   const rows = yield* Ref.make(HashMap.empty<string, Versions>());
   const fail = yield* Ref.make(Option.none<Failure>());
   const failRead = yield* Ref.make(Option.none<Failure>());
+
   const takeFrom = (ref: Ref.Ref<Option.Option<Failure>>) =>
     Effect.flatMap(Ref.getAndSet(ref, Option.none()), (failure) =>
       Option.match(failure, { onNone: () => Effect.void, onSome: Effect.fail }),
@@ -253,6 +254,7 @@ const setup = (options: { readonly failure?: SqlError } = {}) =>
       Outbox.layer({ outbox, CurrentTransaction }),
     ).pipe(Layer.provide(Layer.succeed(Database, { name: "fake" })));
     const context = yield* Layer.build(layer);
+
     const run = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provideContext(effect, context);
     return {
       run,
@@ -270,7 +272,7 @@ const execute = (command: Open | Bump) =>
 const tagOf = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.map(Effect.exit(effect), (exit) =>
     Option.flatMap(Exit.findErrorOption(exit), (error) =>
-      P.hasProperty(error, "_tag") && P.isString(error._tag)
+      Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag)
         ? Option.some(error._tag)
         : Option.none(),
     ),
@@ -330,7 +332,7 @@ describe("ChainRepository.layer", () => {
         (failure) => Effect.andThen(fail(failure), tagOf(run(execute(new Bump())))),
         { concurrency: 1 },
       );
-      expect(tags).toEqual(Arr.replicate(Option.some("VersionConflict"), 3));
+      expect(tags).toEqual(Array.replicate(Option.some("VersionConflict"), 3));
     }).pipe(Effect.scoped),
   );
 
@@ -361,7 +363,9 @@ describe("ChainRepository.layer", () => {
         aggregate: "Counter",
         id: "c-1",
       });
-      expect(Schema.isSchemaError(P.hasProperty(failure, "cause") && failure.cause)).toBe(true);
+      expect(Schema.isSchemaError(Predicate.hasProperty(failure, "cause") && failure.cause)).toBe(
+        true,
+      );
     }).pipe(Effect.scoped),
   );
 

@@ -42,7 +42,7 @@ describe("readMigrations", () => {
   it.effect("reads the fixture chain in directory-name order", () =>
     Effect.gen(function* () {
       const migrations = yield* readMigrations(FIXTURE_MIGRATIONS);
-      expect(migrations.map((m) => m.name)).toEqual([
+      expect(migrations.map((migration) => migration.name)).toEqual([
         "20260925111534_widget",
         "20260925111541_widget-retired-at",
         "20261105002649_ontology-tree",

@@ -27,13 +27,13 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { PgTransaction } from "./PgDatabase.ts";
 
@@ -582,23 +582,23 @@ interface Content {
  * new key), `null` drops the key, `undefined` carries it forward.
  */
 const applyKeyedPatch = (level: KeyedRows, patch: Option.Option<KeyedPatchRows>): KeyedRows =>
-  R.reduce(
+  Record.reduce(
     Option.getOrElse(patch, (): KeyedPatchRows => ({})),
     level,
     (acc, change, key) =>
       change === undefined
         ? acc
         : change === null
-          ? R.remove(acc, key)
+          ? Record.remove(acc, key)
           : {
               ...acc,
-              [key]: { ...Option.getOrElse(R.get(acc, key), () => ({})), ...present(change) },
+              [key]: { ...Option.getOrElse(Record.get(acc, key), () => ({})), ...present(change) },
             },
   );
 
 /** A create's keyed level: each key's present columns, `{}` when absent. */
 const initialKeyed = (level: Option.Option<KeyedRows>): KeyedRows =>
-  R.map(
+  Record.map(
     Option.getOrElse(level, (): KeyedRows => ({})),
     (values) => present(values),
   );
@@ -661,7 +661,7 @@ const tablesError = (message: string): never => {
 
 /** Column `key` of `table`, or a thrown `DerivationError`. */
 const columnOf = (table: PgTable, key: string): AnyPgColumn =>
-  Option.getOrElse(R.get(getTableColumns(table), key), () =>
+  Option.getOrElse(Record.get(getTableColumns(table), key), () =>
     tablesError(
       `table "${getTableName(table)}" has no "${key}" column; was it built by makeTreeTables?`,
     ),
@@ -669,7 +669,7 @@ const columnOf = (table: PgTable, key: string): AnyPgColumn =>
 
 /** The fields of a row that name a column of `table`, past `(id, version)`. */
 const columnKeys = (table: PgTable): ReadonlyArray<string> =>
-  Arr.filter(R.keys(getTableColumns(table)), (key) => key !== "id" && key !== "version");
+  Array.filter(Record.keys(getTableColumns(table)), (key) => key !== "id" && key !== "version");
 
 /** `table`'s row at `(id, version)`: the join condition every level and fact takes. */
 const atVersion = (table: PgTable, idColumn: AnyPgColumn, versionColumn: SQL | AnyPgColumn) =>
@@ -690,7 +690,7 @@ const PG_UUID = /^(?:\{[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}\}|[0-9a-f]{4}(?:-?[0-9a-f
  */
 const isNodeId = (id: string): boolean => PG_UUID.test(id);
 
-const present = (patch: Row): Row => R.filter(patch, (value) => value !== undefined);
+const present = (patch: Row): Row => Record.filter(patch, (value) => value !== undefined);
 
 /** Fail {@link StaleVersion} unless `expectedVersion` is absent or is `previous`'s version. */
 const checkPrecondition = (
@@ -719,7 +719,7 @@ const onUniqueViolation =
         Option.exists(
           classifyError(error),
           (classified) =>
-            P.isTagged(classified, "UniqueViolation") &&
+            Predicate.isTagged(classified, "UniqueViolation") &&
             Option.contains(classified.constraint, name),
         ),
       recover,
@@ -806,7 +806,7 @@ export const makeVersionChain = <
   };
   /** A named pointer's log; a name the tables don't carry is a defect. */
   const pointerLog = (name: string): Effect.Effect<PgTable> =>
-    Option.match(R.get(tables.pointers ?? {}, name), {
+    Option.match(Record.get(tables.pointers ?? {}, name), {
       onNone: () =>
         Effect.die(
           new DerivationError({
@@ -823,14 +823,14 @@ export const makeVersionChain = <
   const rootVersionKey = `${getTableName(rootVersion)}_pkey`;
   const identityKey = `${getTableName(identity)}_pkey`;
   const levelTables = (name: string) =>
-    Option.getOrElse(R.get(tables.levels, name), () =>
+    Option.getOrElse(Record.get(tables.levels, name), () =>
       tablesError(`level "${name}" has no tables; were they built from this tree?`),
     );
-  const factTables = (name: string) => Option.getOrElse(R.get(tables.facts, name), () => ({}));
+  const factTables = (name: string) => Option.getOrElse(Record.get(tables.facts, name), () => ({}));
 
   const ancestorsOf = (name: string) =>
     Option.match(
-      Arr.findFirst(tree.levels, (level) => level.name === name),
+      Array.findFirst(tree.levels, (level) => level.name === name),
       {
         onNone: () => tablesError(`"${name}" is not a level of this tree`),
         onSome: (level) => level.ancestors,
@@ -852,39 +852,39 @@ export const makeVersionChain = <
     const path = [...ancestors, leaf];
     // A keyed leaf's key name, table and keyed columns.
     const keyed = Option.flatMap(
-      Arr.findFirst(tree.levels, (level) => level.name === leaf),
+      Array.findFirst(tree.levels, (level) => level.name === leaf),
       (level) =>
         Option.map(level.keyed, ({ name }) => {
-          const table = Option.getOrElse(R.get(tables.keyed, leaf), () =>
+          const table = Option.getOrElse(Record.get(tables.keyed, leaf), () =>
             tablesError(`leaf "${leaf}" has no keyed table; were the tables built from this tree?`),
           );
           return {
             name,
             table,
             keyColumn: columnOf(table, name),
-            columns: Arr.filter(columnKeys(table), (key) => key !== name),
+            columns: Array.filter(columnKeys(table), (key) => key !== name),
           };
         }),
     );
-    const levels = Arr.map(path, (name) => ({
+    const levels = Array.map(path, (name) => ({
       name,
       ...levelTables(name),
       keys: columnKeys(levelTables(name).version),
-      stableKeys: Arr.filter(
-        R.keys(getTableColumns(levelTables(name).stable)),
+      stableKeys: Array.filter(
+        Record.keys(getTableColumns(levelTables(name).stable)),
         (key) => key !== "id" && key !== "type",
       ),
-      facts: R.toEntries(factTables(name)),
+      facts: Record.toEntries(factTables(name)),
     }));
 
     // The state at `(id, version)`: every level INNER JOINed (so a missing
     // level is a missing snapshot), every fact LEFT JOINed.
-    const stateSelection = R.fromEntries([
-      ...Arr.flatMap(levels, (level) =>
-        Arr.map(level.keys, (key) => [key, columnOf(level.version, key)] as const),
+    const stateSelection = Record.fromEntries([
+      ...Array.flatMap(levels, (level) =>
+        Array.map(level.keys, (key) => [key, columnOf(level.version, key)] as const),
       ),
-      ...Arr.flatMap(levels, (level) =>
-        Arr.map(level.facts, ([key, fact]) => [key, columnOf(fact, key)] as const),
+      ...Array.flatMap(levels, (level) =>
+        Array.map(level.facts, ([key, fact]) => [key, columnOf(fact, key)] as const),
       ),
     ]);
 
@@ -909,7 +909,7 @@ export const makeVersionChain = <
 
     const head = Effect.fn(`${leaf}.head`)(function* (id: string) {
       if (!isNodeId(id)) return Option.none();
-      return Arr.head(yield* entriesOf(id, desc(root.version), 1));
+      return Array.head(yield* entriesOf(id, desc(root.version), 1));
     });
 
     /**
@@ -923,7 +923,7 @@ export const makeVersionChain = <
     ) {
       if (!isNodeId(id)) return Option.none();
       const tx = yield* CurrentTransaction;
-      const query = Arr.reduce(
+      const query = Array.reduce(
         levels,
         tx
           .select({
@@ -935,12 +935,13 @@ export const makeVersionChain = <
           .from(rootVersion)
           .innerJoin(identity, eq(identityId, root.id))
           .$dynamic(),
-        (q, level) => q.innerJoin(level.version, atVersion(level.version, root.id, root.version)),
+        (accumulated, level) =>
+          accumulated.innerJoin(level.version, atVersion(level.version, root.id, root.version)),
       );
-      const rows = yield* Arr.reduce(
-        Arr.flatMap(levels, (level) => Arr.map(level.facts, ([, fact]) => fact)),
+      const rows = yield* Array.reduce(
+        Array.flatMap(levels, (level) => Array.map(level.facts, ([, fact]) => fact)),
         query,
-        (q, fact) => q.leftJoin(fact, atVersion(fact, root.id, root.version)),
+        (accumulated, fact) => accumulated.leftJoin(fact, atVersion(fact, root.id, root.version)),
       )
         .where(
           and(
@@ -952,32 +953,36 @@ export const makeVersionChain = <
         .limit(1);
       const found = yield* Effect.orDie(
         Effect.transposeOption(
-          Option.map(Arr.head(rows), ({ version: v, action, timestamp, ...state }) =>
-            Effect.map(decodeEntry({ version: v, action, timestamp }), (entry) => ({
+          Option.map(Array.head(rows), ({ version: value, action, timestamp, ...state }) =>
+            Effect.map(decodeEntry({ version: value, action, timestamp }), (entry) => ({
               ...entry,
               state,
             })),
           ),
         ),
       );
+
       if (Option.isNone(found)) return Option.none();
       return Option.some({ ...found.value, keyed: yield* keyedAt(id, found.value.version) });
     });
 
     /** The keyed level at `(id, version)`: each key's columns, keyed by key. */
     const keyedAt = Effect.fn(`${leaf}.keyedAt`)(function* (id: string, version: bigint) {
-      if (Option.isNone(keyed)) return R.empty<string, Row>();
+      if (Option.isNone(keyed)) return Record.empty<string, Row>();
       const tx = yield* CurrentTransaction;
       const { table, keyColumn, columns } = keyed.value;
       const rows: ReadonlyArray<Row> = yield* tx
         .select({
           key: keyColumn,
-          ...R.fromEntries(Arr.map(columns, (key) => [key, columnOf(table, key)] as const)),
+          ...Record.fromEntries(Array.map(columns, (key) => [key, columnOf(table, key)] as const)),
         })
         .from(table)
         .where(and(eq(columnOf(table, "id"), id), eq(columnOf(table, "version"), version)))
         .orderBy(asc(keyColumn));
-      return R.fromEntries(Arr.map(rows, ({ key, ...values }) => [String(key), values] as const));
+
+      return Record.fromEntries(
+        Array.map(rows, ({ key, ...values }) => [String(key), values] as const),
+      );
     });
 
     /**
@@ -992,6 +997,7 @@ export const makeVersionChain = <
       if (Option.isSome(found)) {
         return yield* Effect.die(new BrokenChain({ type: leaf, id, version: found.value.version }));
       }
+
       return Option.none();
     });
 
@@ -1016,15 +1022,17 @@ export const makeVersionChain = <
       yield* Effect.forEach(
         levels,
         (level) =>
-          tx
-            .insert(level.version)
-            .values({ ...R.filter(state, (_, key) => Arr.contains(level.keys, key)), id, version }),
+          tx.insert(level.version).values({
+            ...Record.filter(state, (_, key) => Array.contains(level.keys, key)),
+            id,
+            version,
+          }),
         { concurrency: 1, discard: true },
       );
       yield* Effect.forEach(
-        Arr.flatMap(levels, (level) => level.facts),
+        Array.flatMap(levels, (level) => level.facts),
         ([key, fact]) =>
-          Option.match(Option.fromNullishOr(R.get(state, key).pipe(Option.getOrUndefined)), {
+          Option.match(Option.fromNullishOr(Record.get(state, key).pipe(Option.getOrUndefined)), {
             onNone: () => Effect.void,
             onSome: (value) => Effect.asVoid(tx.insert(fact).values({ id, version, [key]: value })),
           }),
@@ -1033,8 +1041,8 @@ export const makeVersionChain = <
       yield* Option.match(keyed, {
         onNone: () => Effect.void,
         onSome: ({ name, table }) =>
-          Arr.match(
-            Arr.map(R.toEntries(keyedLevel), ([key, values]) => ({
+          Array.match(
+            Array.map(Record.toEntries(keyedLevel), ([key, values]) => ({
               ...values,
               id,
               version,
@@ -1070,7 +1078,8 @@ export const makeVersionChain = <
     const mintId = Effect.fn(`${leaf}.mintId`)(function* () {
       const tx = yield* CurrentTransaction;
       const rows = yield* tx.execute<{ readonly id: string }>(sql`SELECT gen_random_uuid() AS id`);
-      return Option.getOrElse(Arr.head(rows.rows).pipe(Option.map((row) => row.id)), () =>
+
+      return Option.getOrElse(Array.head(rows.rows).pipe(Option.map((row) => row.id)), () =>
         tablesError("gen_random_uuid() returned no row"),
       );
     });
@@ -1091,7 +1100,7 @@ export const makeVersionChain = <
         targets,
         (level) =>
           tx.insert(level.stable).values({
-            ...R.filter(stable, (_, key) => Arr.contains(level.stableKeys, key)),
+            ...Record.filter(stable, (_, key) => Array.contains(level.stableKeys, key)),
             id,
             type: leaf,
           }),
@@ -1125,6 +1134,7 @@ export const makeVersionChain = <
         initialKeyed(Option.fromUndefinedOr(input.keyed)),
         input,
       );
+
       return { id, version: 0n };
     });
 
@@ -1136,7 +1146,8 @@ export const makeVersionChain = <
         .from(identity)
         .where(eq(identityId, id))
         .limit(1);
-      return Arr.head(rows);
+
+      return Array.head(rows);
     });
 
     const merge = (input: ChainUpdateInput<Row, Row, KeyedPatchRows>, allowDeleted: boolean) =>
@@ -1179,6 +1190,7 @@ export const makeVersionChain = <
         return { id, version: found.value.version, alreadyDeleted: true };
       }
       const written = yield* appendNext(id, found.value, "delete", found.value, options);
+
       return { ...written, alreadyDeleted: false };
     });
 
@@ -1199,16 +1211,20 @@ export const makeVersionChain = <
           actor: input.actor,
           // Drizzle writes `DEFAULT` (now) for an absent `at`.
           at:
-            input.at === undefined || P.isDate(input.at) ? input.at : DateTime.toDateUtc(input.at),
+            input.at === undefined || Predicate.isDate(input.at)
+              ? input.at
+              : DateTime.toDateUtc(input.at),
         })
         .returning({ seq: columnOf(log, "seq") });
       const seq = yield* Effect.orDie(decodeSeq(rows));
+
       return { id, seq: seq[0].seq };
     });
 
     const getVersion = Effect.fn(`${leaf}.getVersion`)(function* (id: string, version: bigint) {
       const found = yield* snapshot(id, version);
       if (Option.isNone(found)) return yield* new VersionNotFound({ type: leaf, id, version });
+
       return found.value;
     });
 
@@ -1236,7 +1252,7 @@ export const makeVersionChain = <
       if (!isNodeId(id)) return yield* new NodeNotFound({ type: leaf, id });
       const bounded = Math.max(1, Math.min(Math.trunc(limit), MAX_HISTORY_LIMIT));
       const entries = yield* entriesOf(id, asc(root.version), bounded);
-      return yield* Arr.match(entries, {
+      return yield* Array.match(entries, {
         onEmpty: () => Effect.fail(new NodeNotFound({ type: leaf, id })),
         onNonEmpty: (nonEmpty) => Effect.succeed(nonEmpty),
       });
@@ -1252,7 +1268,7 @@ export const makeVersionChain = <
       ) {
         const { id, from } = input;
         const found = yield* Option.match(
-          Option.filter(R.get(sources, from), () => Arr.contains(ancestors, from)),
+          Option.filter(Record.get(sources, from), () => Array.contains(ancestors, from)),
           {
             onNone: () =>
               Effect.die(
@@ -1276,11 +1292,11 @@ export const makeVersionChain = <
           .set({ type: leaf })
           .where(and(eq(identityId, id), eq(identityType, from)))
           .returning({ id: identityId });
-        if (Arr.isReadonlyArrayEmpty(flipped)) return yield* new VersionConflict({ id, version });
+        if (Array.isReadonlyArrayEmpty(flipped)) return yield* new VersionConflict({ id, version });
         // Only the levels off `from`'s path are new (below it, and on a DAG
         // beside it); the rest already have their row.
         const fromPath = [...ancestorsOf(from), from];
-        const added = Arr.filter(levels, (level) => !Arr.contains(fromPath, level.name));
+        const added = Array.filter(levels, (level) => !Array.contains(fromPath, level.name));
         yield* writeStable(id, input.stable, added);
         yield* writeVersion(
           id,
@@ -1290,6 +1306,7 @@ export const makeVersionChain = <
           initialKeyed(Option.fromUndefinedOr(input.keyed)),
           input,
         );
+
         return { id, version };
       });
 
@@ -1311,9 +1328,11 @@ export const makeVersionChain = <
     };
   };
 
-  const built = R.fromEntries(Arr.map(tree.leaves, (leaf) => [leaf, leafChain(leaf)] as const));
-  const sources = R.map(built, ({ source }) => source);
-  const chains = R.map(built, ({ operations, refineWith }) => ({
+  const built = Record.fromEntries(
+    Array.map(tree.leaves, (leaf) => [leaf, leafChain(leaf)] as const),
+  );
+  const sources = Record.map(built, ({ source }) => source);
+  const chains = Record.map(built, ({ operations, refineWith }) => ({
     ...operations,
     refine: refineWith(sources),
   }));

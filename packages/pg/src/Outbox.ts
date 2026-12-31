@@ -18,7 +18,7 @@ import {
   type ExtraConfigColumn,
   type PgTable,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -194,10 +194,10 @@ export const makeOutbox = <I, Relations extends AnyRelations>(config: {
 
   return {
     append: Effect.fn("Outbox.append")(function* (events) {
-      if (!Arr.isReadonlyArrayNonEmpty(events)) return;
+      if (!Array.isReadonlyArrayNonEmpty(events)) return;
       const tx = yield* CurrentTransaction;
       yield* tx.insert(table).values(
-        Arr.map(events, (event) => ({
+        Array.map(events, (event) => ({
           stream: event.stream,
           streamVersion: event.streamVersion,
           eventIndex: event.eventIndex,
@@ -215,7 +215,7 @@ export const makeOutbox = <I, Relations extends AnyRelations>(config: {
         sql`SELECT pg_try_advisory_xact_lock(hashtext(${lockKey})) AS "isLocked"`,
       );
       const locked = yield* Effect.orDie(decodeLocked(lock.rows));
-      if (!Arr.some(locked, (row) => row.isLocked)) return 0;
+      if (!Array.some(locked, (row) => row.isLocked)) return 0;
       const rows = yield* tx
         .select(select)
         .from(table)
@@ -224,7 +224,7 @@ export const makeOutbox = <I, Relations extends AnyRelations>(config: {
         .limit(clamp(options?.limit))
         .for("update");
       const batch = yield* Effect.orDie(decodeRows(rows));
-      if (!Arr.isReadonlyArrayNonEmpty(batch)) return 0;
+      if (!Array.isReadonlyArrayNonEmpty(batch)) return 0;
       yield* publish(batch);
       yield* tx
         .update(table)
@@ -232,9 +232,10 @@ export const makeOutbox = <I, Relations extends AnyRelations>(config: {
         .where(
           inArray(
             columns.seq,
-            Arr.map(batch, (record) => record.seq),
+            Array.map(batch, (record) => record.seq),
           ),
         );
+
       return batch.length;
     }),
     pending,

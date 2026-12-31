@@ -187,7 +187,7 @@ const derive = deriveColumnsWith(builders, { resolveReference: references.resolv
 export const book = pgTable(
   "book",
   { id: uuid("id").primaryKey(), ...derive.fromFields(fields), ...timestamps() },
-  (t) => deriveFieldCheckConstraints(fields, "book")(t),
+  (target) => deriveFieldCheckConstraints(fields, "book")(target),
 );
 references.register(book);
 
@@ -201,9 +201,9 @@ const discriminator = discriminatorConstraintsFor<"work" | "agent">({
 export const branch = pgTable(
   "work_branch",
   { id: uuid("id").primaryKey(), type: text("type").notNull(), kind: text("kind") },
-  (t) => [
-    discriminator.typeUnique("work", t),
-    enumCheck("work_branch_kind_valid", t.kind, ["fiction", "non_fiction"]),
+  (target) => [
+    discriminator.typeUnique("work", target),
+    enumCheck("work_branch_kind_valid", target.kind, ["fiction", "non_fiction"]),
   ],
 );
 
@@ -340,7 +340,10 @@ const ontologyTree = defineTree({
 const ontology = pgSchema("ontology");
 const ontologyTables = makeTreeTables(ontologyTree, {
   schema: ontology,
-  builders: { text: (c: string) => text(c), integer: (c: string) => integer(c) },
+  builders: {
+    text: (character: string) => text(character),
+    integer: (character: string) => integer(character),
+  },
   root: { pointers: ["live"] },
   levels: {
     work: { stableColumns: { workKey: text("work_key") } },
@@ -512,7 +515,7 @@ export const dagIssues: ReadonlyArray<string> = PgTooling.checkDagIntegrity([]);
 export const post = pgTable(
   "post",
   { id: uuid("id").primaryKey(), body: text("body").notNull() },
-  (t) => [PgTin.tinIndex("post_body_tin", t.body, { stemmer: "en" })],
+  (target) => [PgTin.tinIndex("post_body_tin", target.body, { stemmer: "en" })],
 );
 export const tinMatch = PgTin.matches(post.body, "apple");
 export const tinScore = PgTin.score(post, { k1: 1.5 });

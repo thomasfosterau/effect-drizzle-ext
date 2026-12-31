@@ -40,6 +40,7 @@ const exec = Effect.fn("tree.exec")(function* (statement: string) {
 /** The constraint PostgreSQL names when it refuses `statement`. */
 const refusedBy = Effect.fn("tree.refusedBy")(function* (statement: string) {
   const attempt = yield* attemptInSavepoint(exec(statement));
+
   assert(Exit.isFailure(attempt), `unreachable: ${statement} should have been refused`);
   return Option.flatMap(classifyError(attempt.cause), (violation) =>
     "constraint" in violation ? violation.constraint : Option.none(),

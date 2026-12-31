@@ -30,7 +30,7 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 import * as Effect from "effect/Effect";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import {
@@ -149,7 +149,7 @@ describe("sortableColumnsFor", () => {
   const sortable = sortableColumnsFor(postView);
 
   it("publishes the view's own scalar columns under their keys", () => {
-    expect(R.keys(sortable)).toEqual(
+    expect(Record.keys(sortable)).toEqual(
       expect.arrayContaining(["id", "name", "description", "publishedAt", "draft", "slug"]),
     );
   });
@@ -157,7 +157,7 @@ describe("sortableColumnsFor", () => {
   it("publishes `createdAt` and `updatedAt`", () => {
     // `createdAt` is the view's `SQL.Aliased` birth-row timestamp; `updatedAt`
     // is the current version's `timestamp` under its resource-facing name.
-    expect(R.keys(sortable)).toEqual(expect.arrayContaining(["createdAt", "updatedAt"]));
+    expect(Record.keys(sortable)).toEqual(expect.arrayContaining(["createdAt", "updatedAt"]));
   });
 
   it("withholds the version-chain internals", () => {
@@ -176,7 +176,7 @@ describe("sortableColumnsFor", () => {
   });
 
   it("derives exactly the scalar set of a view without an aliased merge", () => {
-    expect(R.keys(sortableColumnsFor(plainView)).toSorted()).toEqual([
+    expect(Record.keys(sortableColumnsFor(plainView)).toSorted()).toEqual([
       "draft",
       "id",
       "slug",

@@ -62,7 +62,7 @@ const stubHandle = (label: string): StubHandle => {
     $count: undefined,
     query: { users: { findFirst: () => Effect.succeed(`${label}: first user`) } },
     notAQuery: () => 42,
-    transaction: (f) => f(stubHandle(`${label}>tx`)),
+    transaction: (transform) => transform(stubHandle(`${label}>tx`)),
   };
   return handle;
 };

@@ -18,7 +18,7 @@ import {
   type PgSchema,
   type PgTable,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
@@ -153,8 +153,8 @@ export const makeExternalIdStore = <I, Relations extends AnyRelations>(config: {
       at: string,
       externalIds: ReadonlyArray<string>,
     ) {
-      const named = Arr.dedupe(externalIds);
-      if (!Arr.isReadonlyArrayNonEmpty(named) || named.length > MAX_LOOKUP) {
+      const named = Array.dedupe(externalIds);
+      if (!Array.isReadonlyArrayNonEmpty(named) || named.length > MAX_LOOKUP) {
         return HashMap.empty<string, string>();
       }
       const tx = yield* CurrentTransaction;
@@ -163,8 +163,9 @@ export const makeExternalIdStore = <I, Relations extends AnyRelations>(config: {
         .from(table)
         .where(and(eq(authority, at), inArray(externalId, [...named])));
       const links = yield* Effect.orDie(decodeLinks(rows));
+
       return HashMap.fromIterable(
-        Arr.map(links, (link) => [link.externalId, link.nodeId] as const),
+        Array.map(links, (link) => [link.externalId, link.nodeId] as const),
       );
     }),
     linksOf: Effect.fn("ExternalIds.linksOf")(function* (node: string) {
@@ -185,13 +186,14 @@ export const makeExternalIdStore = <I, Relations extends AnyRelations>(config: {
         .values({ authority: link.authority, externalId: link.externalId, nodeId: link.nodeId })
         .onConflictDoNothing({ target: [authority, externalId] })
         .returning({ authority });
-      if (Arr.isReadonlyArrayNonEmpty(inserted)) return "linked" as const;
+      if (Array.isReadonlyArrayNonEmpty(inserted)) return "linked" as const;
       const stored = yield* tx
         .select({ nodeId: sql<string>`${nodeId}::text` })
         .from(table)
         .where(and(eq(authority, link.authority), eq(externalId, link.externalId)))
         .limit(1);
-      return Option.exists(Arr.head(stored), (row) => row.nodeId === link.nodeId)
+
+      return Option.exists(Array.head(stored), (row) => row.nodeId === link.nodeId)
         ? ("present" as const)
         : ("taken" as const);
     }),

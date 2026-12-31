@@ -35,7 +35,7 @@ import {
   text,
 } from "drizzle-orm/pg-core";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
 /** The fixture reads a key it never declared. */
@@ -45,7 +45,7 @@ class MissingFixtureKey extends Schema.TaggedError<MissingFixtureKey>()("Missing
 
 /** A key the fixture itself declares, so absence means the fixture is wrong. */
 const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
-  Option.getOrElse(R.get(record, key), () => {
+  Option.getOrElse(Record.get(record, key), () => {
     throw new MissingFixtureKey({ key });
   });
 

@@ -12,10 +12,10 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { Resource } from "@thomasfosterau/effect-jsonapi";
 import type { ColumnBuilderBase } from "drizzle-orm";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { getTableConfig, integer, PgDialect, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { dbColumn, type DbColumn } from "../src/Annotation.ts";
@@ -37,9 +37,9 @@ import {
 import { deriveCheckConstraints, deriveResourceColumnsWith } from "../src/JsonApiDerive.ts";
 
 const builders = {
-  text: (c: string) => text(c),
-  integer: (c: string) => integer(c),
-  uuid: (c: string) => uuid(c),
+  text: (character: string) => text(character),
+  integer: (character: string) => integer(character),
+  uuid: (character: string) => uuid(character),
 } satisfies ColumnBuilders<"text" | "integer" | "uuid">;
 
 const owner = pgTable("owner", { id: uuid("id").primaryKey() });
@@ -172,11 +172,11 @@ describe("dbTable on a resource", () => {
 
 /** The DDL-relevant facts of each column a derivation produces. */
 const ddlOf = (columns: Readonly<Record<string, ColumnBuilderBase>>) =>
-  getTableConfig(pgTable("widget", columns)).columns.map((c) => ({
-    name: c.name,
-    type: c.getSQLType(),
-    notNull: c.notNull,
-    hasDefault: c.hasDefault,
+  getTableConfig(pgTable("widget", columns)).columns.map((column) => ({
+    name: column.name,
+    type: column.getSQLType(),
+    notNull: column.notNull,
+    hasDefault: column.hasDefault,
   }));
 
 describe("deriveResourceColumnsWith", () => {
@@ -185,8 +185,8 @@ describe("deriveResourceColumnsWith", () => {
       resolveReference: () => () => owner.id,
     });
     const columns = getTableConfig(pgTable("widget", derive(WidgetResource))).columns;
-    const byName = R.fromEntries(columns.map((c) => [c.name, c]));
-    expect(Arr.sort(R.keys(byName), Order.String)).toEqual(["name", "owner_id", "size"]);
+    const byName = Record.fromEntries(columns.map((column) => [column.name, column]));
+    expect(Array.sort(Record.keys(byName), Order.String)).toEqual(["name", "owner_id", "size"]);
     expect(byName.name?.notNull).toBe(true);
     expect(byName.size?.hasDefault).toBe(true);
     expect(byName.size?.default).toBe(0);
@@ -279,7 +279,7 @@ describe("deriveCheckConstraints", () => {
   };
 
   it("emits one CHECK per bounded column with the canonical name, honouring checkName", () => {
-    expect(checksOf().map((c) => c.name)).toEqual([
+    expect(checksOf().map((check) => check.name)).toEqual([
       "bounded_widget_version_count_non_negative",
       "bounded_widget_version_year_range",
       "bounded_widget_version_legacy_non_negative",
@@ -288,10 +288,10 @@ describe("deriveCheckConstraints", () => {
 
   it("guards nullable columns with IS NULL OR and renders the bound expressions", () => {
     const dialect = new PgDialect();
-    const rendered = checksOf().map((c) => dialect.sqlToQuery(c.value).sql);
-    const t = '"bounded_widget_version"';
-    expect(rendered[0]).toBe(`${t}."count" IS NULL OR ${t}."count" >= 0`);
-    expect(rendered[1]).toBe(`${t}."year" BETWEEN -4000 AND 2100`);
+    const rendered = checksOf().map((check) => dialect.sqlToQuery(check.value).sql);
+    const target = '"bounded_widget_version"';
+    expect(rendered[0]).toBe(`${target}."count" IS NULL OR ${target}."count" >= 0`);
+    expect(rendered[1]).toBe(`${target}."year" BETWEEN -4000 AND 2100`);
   });
 
   it("matches deriveFieldCheckConstraints over the equivalent Struct fields", () => {
@@ -315,10 +315,12 @@ describe("deriveCheckConstraints", () => {
         deriveFieldCheckConstraints(fields, "bounded_widget_version"),
       ),
     ).checks;
-    expect(fieldChecks.map((c) => [c.name, dialect.sqlToQuery(c.value).sql])).toEqual(
+    expect(
+      fieldChecks.map((fieldCheck) => [fieldCheck.name, dialect.sqlToQuery(fieldCheck.value).sql]),
+    ).toEqual(
       checksOf()
         .slice(0, 2)
-        .map((c) => [c.name, dialect.sqlToQuery(c.value).sql]),
+        .map((check) => [check.name, dialect.sqlToQuery(check.value).sql]),
     );
   });
 
@@ -372,7 +374,7 @@ describe("resourceAttributeProjections", () => {
     },
   });
   const projections = resourceAttributeProjections(PersonResource);
-  const byKey = R.fromEntries(projections.map((p) => [p.key, p]));
+  const byKey = Record.fromEntries(projections.map((projection) => [projection.key, projection]));
 
   it("recovers the leaf column from the dbColumn annotation", () => {
     expect(byKey.name).toEqual({
@@ -404,7 +406,7 @@ describe("resourceAttributeProjections", () => {
   });
 
   it("flags the materialised-list attributes as arrays with no column", () => {
-    Arr.forEach(["externalIdentifiers", "mappings"] as const, (key) => {
+    Array.forEach(["externalIdentifiers", "mappings"] as const, (key) => {
       expect(byKey[key]).toMatchObject({ array: true, date: false });
       expect(byKey[key]?.column).toEqual(Option.none());
     });
@@ -415,7 +417,7 @@ describe("resourceAttributeProjections", () => {
   });
 
   it("preserves declaration order", () => {
-    const keys = projections.map((p) => p.key);
+    const keys = projections.map((projection) => projection.key);
     expect(keys[0]).toBe("createdAt");
     expect(keys.at(-1)).toBe("name");
   });

@@ -9,9 +9,9 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   type ColumnBounds,
@@ -149,7 +149,7 @@ describe("dbTable annotation", () => {
   it("attaches the metadata non-enumerably", () => {
     const target = { kind: "plain" };
     dbTable(target, { name: "gadget" });
-    expect(R.keys(target)).toEqual(["kind"]);
+    expect(Record.keys(target)).toEqual(["kind"]);
     expect(Object.getOwnPropertySymbols(target)).toEqual([
       Symbol.for("effect-drizzle-ext/dbTable"),
     ]);
@@ -378,7 +378,7 @@ describe("fieldColumns", () => {
       pg: "text",
       notNull: false,
     });
-    const deep = Arr.reduce(Arr.range(1, 10), column, (wrapped) => Schema.NullOr(wrapped));
+    const deep = Array.reduce(Array.range(1, 10), column, (wrapped) => Schema.NullOr(wrapped));
     expect(fieldColumns({ deep })).toEqual({});
   });
 
@@ -400,7 +400,7 @@ describe("fieldColumns", () => {
       },
       nickname: { column: "nickname", pg: "text", notNull: false },
     };
-    expect(R.keys(meta)).not.toContain("note");
+    expect(Record.keys(meta)).not.toContain("note");
     expect(meta.name.pg).toBe("text");
   });
 });

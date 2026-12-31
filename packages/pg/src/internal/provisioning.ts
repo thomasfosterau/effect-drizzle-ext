@@ -9,7 +9,7 @@
 
 import * as PgClient from "@effect/sql-pg/PgClient";
 import { Digest } from "effect/crypto";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
@@ -18,7 +18,7 @@ import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import type { PlatformError } from "effect/PlatformError";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -75,7 +75,7 @@ export const TestDatabaseConfig: Config.Config<TestDatabaseSettings> = Config.al
       port: Option.getOrElse(port, () => 5432),
       user: Option.getOrElse(user, () => "postgres"),
       password,
-      explicit: Arr.some([host, port, user, password], (value: Option.Option<unknown>) =>
+      explicit: Array.some([host, port, user, password], (value: Option.Option<unknown>) =>
         Option.isSome(value),
       ),
     },
@@ -124,6 +124,7 @@ export const testDatabaseName = Effect.fn("Testing.testDatabaseName")(function* 
     Digest.sha256,
     new TextEncoder().encode(options.migrationsDir),
   );
+
   return `${options.prefix}_test_${hex.slice(0, 8)}`;
 }, Effect.provide(Digest.layerWebCrypto));
 
@@ -239,6 +240,7 @@ const resolveFrom = Effect.fnUntraced(function* (
         : Effect.succeed(false),
     ),
   );
+
   if (reachable) {
     return {
       _tag: "LocalServer",
@@ -430,9 +432,9 @@ export const provisionTestDatabase = Effect.fn("Testing.provisionTestDatabase")(
 > {
   const settings = yield* readSettings(options);
   const source = yield* resolveFrom(settings, options);
-  if (P.isTagged(source, "Explicit")) return { url: source.url, source };
+  if (Predicate.isTagged(source, "Explicit")) return { url: source.url, source };
 
-  const url = P.isTagged(source, "LocalServer")
+  const url = Predicate.isTagged(source, "LocalServer")
     ? yield* recreateDatabase(source).pipe(Effect.as(source.url))
     : yield* startContainer(source.image, serverLabel(settings.server));
 
@@ -440,8 +442,11 @@ export const provisionTestDatabase = Effect.fn("Testing.provisionTestDatabase")(
   const applied = yield* migrate(url);
   yield* Effect.logInfo(
     `provisioned ${
-      P.isTagged(source, "LocalServer") ? `'${source.database}'` : `a ${source.image} container`
+      Predicate.isTagged(source, "LocalServer")
+        ? `'${source.database}'`
+        : `a ${source.image} container`
     } (${applied} migrations)`,
   );
+
   return { url, source };
 }, Effect.withLogSpan("provisionTestDatabase"));

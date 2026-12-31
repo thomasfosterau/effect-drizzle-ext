@@ -20,15 +20,15 @@ import { Aggregate, OpenStatement, Transaction } from "@thomasfosterau/effect-do
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import type * as Query from "@thomasfosterau/effect-ext/Query";
 import { sql } from "drizzle-orm";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import {
@@ -51,20 +51,22 @@ const { ontology, reads, instances } = Testing.readConformance;
 
 // ── Ids ─────────────────────────────────────────────────────────────────────
 
-const uuids = R.fromEntries(
-  Arr.map(instances, ({ id }, index) => [
+const uuids = Record.fromEntries(
+  Array.map(instances, ({ id }, index) => [
     id,
     `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
   ]),
 );
-const fixtureIds = R.fromEntries(Arr.map(R.toEntries(uuids), ([id, uuid]) => [uuid, id]));
+const fixtureIds = Record.fromEntries(
+  Array.map(Record.toEntries(uuids), ([id, uuid]) => [uuid, id]),
+);
 
 /** `value` with every fixture id `ids` knows swapped for its counterpart. */
-const swap = (ids: R.ReadonlyRecord<string, string>, value: unknown): unknown =>
-  P.isString(value)
-    ? Option.getOrElse(R.get(ids, value), () => value)
-    : Arr.isArray(value)
-      ? Arr.map(value, (each) => swap(ids, each))
+const swap = (ids: Record.ReadonlyRecord<string, string>, value: unknown): unknown =>
+  Predicate.isString(value)
+    ? Option.getOrElse(Record.get(ids, value), () => value)
+    : Array.isArray(value)
+      ? Array.map(value, (each) => swap(ids, each))
       : value;
 
 /** The filter tree with every fixture id in its values swapped for its uuid. */
@@ -81,25 +83,25 @@ const swapExpr = (expr: Query.Expr): Query.Expr =>
     }),
     In: (node) => ({
       ...node,
-      values: Arr.map(node.values, (value) => swap(uuids, value)),
+      values: Array.map(node.values, (value) => swap(uuids, value)),
     }),
     Exists: (node) => ({ ...node, filter: swapExpr(node.filter) }),
     Not: (node) => ({ ...node, filter: swapExpr(node.filter) }),
-    And: (node) => ({ ...node, filters: Arr.map(node.filters, swapExpr) }),
-    Or: (node) => ({ ...node, filters: Arr.map(node.filters, swapExpr) }),
+    And: (node) => ({ ...node, filters: Array.map(node.filters, swapExpr) }),
+    Or: (node) => ({ ...node, filters: Array.map(node.filters, swapExpr) }),
   });
 
 /** A row or instance's relationship fields, and its id, through `ids`. */
 const swapRelationships = (
   type: string,
-  fields: R.ReadonlyRecord<string, unknown>,
-  ids: R.ReadonlyRecord<string, string>,
+  fields: Record.ReadonlyRecord<string, unknown>,
+  ids: Record.ReadonlyRecord<string, string>,
 ) =>
   Option.match(ontology.get(type), {
     onNone: () => fields,
     onSome: (declared) =>
-      Arr.reduce(ontology.relationships(declared), fields, (acc, { name }) =>
-        R.has(acc, name) ? { ...acc, [name]: swap(ids, acc[name]) } : acc,
+      Array.reduce(ontology.relationships(declared), fields, (acc, { name }) =>
+        Record.has(acc, name) ? { ...acc, [name]: swap(ids, acc[name]) } : acc,
       ),
   });
 
@@ -211,7 +213,7 @@ const verify = Testing.verifyReads((read, params, query, options) =>
     // SAFETY: every conformance read was declared by `Read.make`, so it carries its service key.
     (read as unknown as typeof reads.People).Implementation.use((implementation) =>
       implementation.run(
-        R.map(params, (value) => swap(uuids, value)) as never,
+        Record.map(params, (value) => swap(uuids, value)) as never,
         // `verifyReads` narrows the query with the raw parameters, so the ids
         // in its filter tree are mapped too, keeping params and query consistent.
         { ...query, filter: swapExpr(query.filter) },
@@ -219,7 +221,7 @@ const verify = Testing.verifyReads((read, params, query, options) =>
       ),
     ),
     (rows) =>
-      Arr.map(rows, (row) => {
+      Array.map(rows, (row) => {
         const fields = swapRelationships(String(row["type"]), row, fixtureIds);
         return { ...fields, id: swap(fixtureIds, row["id"]) };
       }),
@@ -263,7 +265,7 @@ describe("Reads", () => {
           const loaded = yield* Transaction.atomically(
             Notices.Repository.use((repository) => repository.load(id)),
           );
-          const original = Arr.findFirst(instances, (each) => each.id === "n-1");
+          const original = Array.findFirst(instances, (each) => each.id === "n-1");
           expect(Option.map(loaded, ({ state }) => state)).toEqual(
             Option.map(original, ({ instance }) => instance),
           );

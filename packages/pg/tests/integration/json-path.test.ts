@@ -71,6 +71,7 @@ const idsReferencing = Effect.fn("jsonPath.idsReferencing")(function* (kind: str
   const tx = yield* CurrentTransaction;
   const where = yield* references.contains(docs.refs, { kind, id });
   const rows = yield* tx.select({ id: docs.id }).from(docs).where(where).orderBy(docs.id);
+
   return rows.map((row) => row.id);
 });
 

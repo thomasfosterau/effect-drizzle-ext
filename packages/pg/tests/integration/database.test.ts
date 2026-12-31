@@ -64,12 +64,13 @@ const probeRows = Effect.fn("probe.rows")(function* () {
     sql`SELECT n FROM current_transaction_probe ORDER BY n`,
     Schema.Struct({ n: Schema.Finite }),
   );
+
   return rows.map((row) => Number(row.n));
 });
 
-const insert = Effect.fn("probe.insert")(function* (n: number) {
+const insert = Effect.fn("probe.insert")(function* (count: number) {
   const tx = yield* CurrentTransaction;
-  yield* tx.execute(sql`INSERT INTO current_transaction_probe (n) VALUES (${n})`);
+  yield* tx.execute(sql`INSERT INTO current_transaction_probe (n) VALUES (${count})`);
 });
 
 /** The sentinel an intentionally-rolled-back body fails with. */

@@ -42,13 +42,13 @@ import {
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres";
 import { sql, type SQL } from "drizzle-orm";
 import { integer, pgSchema, text, type PgSchema } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { describe, expect } from "vite-plus/test";
 import { integrationLayerWith } from "./database-url.ts";
 import {
@@ -80,12 +80,14 @@ type Row = Readonly<Record<string, string | number>>;
 
 const rowsOf = Effect.fn("leafFence.rowsOf")(function* (query: SQL) {
   const tx = yield* CurrentTransaction;
+
   return (yield* tx.execute<Row>(query)).rows;
 });
 
 /** How many rows `query` returns. */
 const countOf = Effect.fn("leafFence.countOf")(function* (query: string) {
   const [row] = yield* rowsOf(sql.raw(`select count(*)::int as n from (${query}) q`));
+
   return Number(row?.["n"]);
 });
 
@@ -96,7 +98,12 @@ const columnsOf = Effect.fn("leafFence.columnsOf")(function* (schema: string, re
       `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${relation}' ORDER BY ordinal_position`,
     ),
   );
-  return Arr.map(rows, (r) => `${String(r["column_name"])} ${String(r["data_type"])}`);
+
+  return Array.map(
+    rows,
+    (result) =>
+      `${globalThis.String(result["column_name"])} ${globalThis.String(result["data_type"])}`,
+  );
 });
 
 /** The columns of `oracle`, created as a temporary view of its own. */
@@ -108,7 +115,7 @@ const oracleColumnsOf = Effect.fn("leafFence.oracleColumnsOf")(function* (
   const [temp] = yield* rowsOf(
     sql.raw(`SELECT nspname FROM pg_namespace WHERE oid = pg_my_temp_schema()`),
   );
-  return yield* columnsOf(String(temp?.["nspname"]), `${name}_oracle`);
+  return yield* columnsOf(globalThis.String(temp?.["nspname"]), `${name}_oracle`);
 });
 
 /** Writes the `(id, version)` and `(id, type)` foreign keys forbid, with their triggers off. */
@@ -123,7 +130,8 @@ const date = (iso: string) => DateTime.toDateUtc(DateTime.makeUnsafe(iso));
 // ── The fixture views ────────────────────────────────────────────────────
 
 /** `n`th id of this file's fixture nodes (`…-8000-0000000005nn`), clear of the other specs'. */
-const idOf = (n: number) => `00000000-0000-4000-8000-0000000005${String(n).padStart(2, "0")}`;
+const idOf = (count: number) =>
+  `00000000-0000-4000-8000-0000000005${globalThis.String(count).padStart(2, "0")}`;
 
 const B1 = idOf(1); // book, three versions
 const B2 = idOf(2); // book, deleted head
@@ -143,58 +151,58 @@ const PA1 = idOf(14); // pamphlet
 /** The nodes whose head misses a row the tail requires. */
 const GAPPED = [B3, E2, ED2, P2, V2] as const;
 
-/** Version `v`'s timestamp: the first of month `v + 1` of 2026. */
-const at = (v: number) => `2026-${String(v + 1).padStart(2, "0")}-01T00:00:00Z`;
+/** Version `value`'s timestamp: the first of month `v + 1` of 2026. */
+const at = (value: number) => `2026-${globalThis.String(value + 1).padStart(2, "0")}-01T00:00:00Z`;
 
 const node = (id: string, type: string, stable: ReadonlyArray<string>) => [
   `INSERT INTO ontology.node (id, type) VALUES ('${id}', '${type}')`,
-  ...Arr.map(
+  ...Array.map(
     stable,
     (table) => `INSERT INTO ontology.${table} (id, type) VALUES ('${id}', '${type}')`,
   ),
 ];
 
-const rootAt = (id: string, v: number, action: string) =>
-  `INSERT INTO ontology.node_version (id, version, action, timestamp) VALUES ('${id}', ${v}, '${action}', '${at(v)}')`;
+const rootAt = (id: string, value: number, action: string) =>
+  `INSERT INTO ontology.node_version (id, version, action, timestamp) VALUES ('${id}', ${value}, '${action}', '${at(value)}')`;
 
-const row = (table: string, id: string, v: number, columns = "", values = "") =>
-  `INSERT INTO ontology.${table} (id, version${columns ? `, ${columns}` : ""}) VALUES ('${id}', ${v}${values ? `, ${values}` : ""})`;
+const row = (table: string, id: string, value: number, columns = "", values = "") =>
+  `INSERT INTO ontology.${table} (id, version${columns ? `, ${columns}` : ""}) VALUES ('${id}', ${value}${values ? `, ${values}` : ""})`;
 
-const bookAt = (id: string, v: number, action: string) => [
-  rootAt(id, v, action),
-  row("work_version", id, v, "title", `'b${v}'`),
-  row("book_version", id, v, "pages", `${100 + v}`),
+const bookAt = (id: string, value: number, action: string) => [
+  rootAt(id, value, action),
+  row("work_version", id, value, "title", `'b${value}'`),
+  row("book_version", id, value, "pages", `${100 + value}`),
 ];
 
-const essayAt = (id: string, v: number, action: string, locales: ReadonlyArray<string>) => [
-  rootAt(id, v, action),
-  row("work_version", id, v, "title", `'e${v}'`),
-  row("essay_version", id, v),
-  ...Arr.map(locales, (locale) =>
-    row("essay_locale", id, v, "locale, abstract", `'${locale}', '${locale}${v}'`),
+const essayAt = (id: string, value: number, action: string, locales: ReadonlyArray<string>) => [
+  rootAt(id, value, action),
+  row("work_version", id, value, "title", `'e${value}'`),
+  row("essay_version", id, value),
+  ...Array.map(locales, (locale) =>
+    row("essay_locale", id, value, "locale, abstract", `'${locale}', '${locale}${value}'`),
   ),
 ];
 
-const editionAt = (id: string, v: number, isbn: Option.Option<string>) => [
-  rootAt(id, v, v === 0 ? "create" : "update"),
-  row("manifestation_version", id, v),
-  ...Arr.fromOption(
-    Option.map(isbn, (value) => row("manifestation_isbn", id, v, "isbn", `'${value}'`)),
+const editionAt = (id: string, amount: number, isbn: Option.Option<string>) => [
+  rootAt(id, amount, amount === 0 ? "create" : "update"),
+  row("manifestation_version", id, amount),
+  ...Array.fromOption(
+    Option.map(isbn, (value) => row("manifestation_isbn", id, amount, "isbn", `'${value}'`)),
   ),
-  row("edition_version", id, v),
+  row("edition_version", id, amount),
 ];
 
-const agentAt = (id: string, v: number, leaf: string) => [
-  rootAt(id, v, "create"),
-  row("agent_version", id, v),
-  row(`${leaf}_version`, id, v),
+const agentAt = (id: string, value: number, leaf: string) => [
+  rootAt(id, value, "create"),
+  row("agent_version", id, value),
+  row(`${leaf}_version`, id, value),
 ];
 
-const collectionAt = (id: string, leaf: string, v: number, action: string) => [
-  rootAt(id, v, action),
-  row("collection_version", id, v, "name", `'${leaf}${v}'`),
-  ...(leaf === "pamphlet" ? [] : [row("series_version", id, v, "cadence", `'c${v}'`)]),
-  row(`${leaf}_version`, id, v, "label", `'l${v}'`),
+const collectionAt = (id: string, leaf: string, value: number, action: string) => [
+  rootAt(id, value, action),
+  row("collection_version", id, value, "name", `'${leaf}${value}'`),
+  ...(leaf === "pamphlet" ? [] : [row("series_version", id, value, "cadence", `'c${value}'`)]),
+  row(`${leaf}_version`, id, value, "label", `'l${value}'`),
 ];
 
 const pointAt = (id: string, version: string, when = "now()") =>
@@ -299,7 +307,7 @@ const releasedAsOf = (
   const view = viewOf(views, `${leaf}_view`);
   const head = releasedHead(leaf);
   expect(view).toContain(head);
-  return Str.replace(
+  return String.replace(
     head,
     `where (${within(`"ontology"."node_version"`)} and not exists (select 1 from "ontology"."node_version" "newer" where (("newer"."id" = "ontology"."${leaf}_version"."id") and ("newer"."version" > "ontology"."${leaf}_version"."version") and ${within(`"newer"`)})))`,
   )(view);
@@ -367,17 +375,20 @@ const fencedTree = (
     schema,
     identity: tables.root.identity,
     version: tables.root.version,
-    ...R.fromEntries(R.toEntries(tables.pointers)),
-    ...R.fromEntries(
-      Arr.map(R.toEntries(tables.keyed), ([leaf, table]) => [`${leaf}Keyed`, table] as const),
+    ...Record.fromEntries(Record.toEntries(tables.pointers)),
+    ...Record.fromEntries(
+      Array.map(
+        Record.toEntries(tables.keyed),
+        ([leaf, table]) => [`${leaf}Keyed`, table] as const,
+      ),
     ),
-    ...R.fromEntries(
-      Arr.flatMap(R.toEntries(tables.levels), ([level, pair]) => [
+    ...Record.fromEntries(
+      Array.flatMap(Record.toEntries(tables.levels), ([level, pair]) => [
         [`${level}Stable`, pair.stable] as const,
         [`${level}Version`, pair.version] as const,
       ]),
     ),
-    ...R.fromEntries(views),
+    ...Record.fromEntries(views),
   },
   asOf,
 });
@@ -465,32 +476,35 @@ const releasedForm = (
     readonly within?: (table: string) => string;
   },
 ): string => {
-  const s = tree.schema;
+  const schema = tree.schema;
   const levels = [...tree.markers];
   const key = (alias: string, on: string) =>
     `${alias}.id = ${on}.id and ${alias}.version = ${on}.${options.pointer === true ? "pointer_version" : "version"}`;
   const driver = options.pointer === true ? "p" : "lv";
   const from =
     options.pointer === true
-      ? `(select distinct on (id) id, version as pointer_version, at from ${s}.live_pointer where at <= now() order by id, seq desc) p join ${s}.item_version lv on ${key("lv", "p")}`
-      : `${s}.item_version lv`;
+      ? `(select distinct on (id) id, version as pointer_version, at from ${schema}.live_pointer where at <= now() order by id, seq desc) p join ${schema}.item_version lv on ${key("lv", "p")}`
+      : `${schema}.item_version lv`;
   const within = options.within ?? (() => "true");
   const head = options.pointer === true ? "h" : "lv";
   return [
     `select nv.id, nv.version, ${options.pointer === true ? "h" : "nv"}.action, n.scope,`,
-    ...(tree.columns ? Arr.map(levels, (level, i) => `${level}.c${i + 1},`) : []),
+    ...(tree.columns ? Array.map(levels, (level, index) => `${level}.c${index + 1},`) : []),
     `lv.title,`,
     options.keyed === true ? `k.locale, k.abstract,` : "",
     `nv."timestamp", v0."timestamp" as created_at`,
     options.pointer === true ? `, p.at as live_at` : "",
     `from ${from}`,
-    `join ${s}.node_version nv on ${key("nv", driver)}`,
-    `join ${s}.node n on n.id = ${driver}.id`,
-    ...Arr.map(levels, (level) => `join ${s}.${level}_version ${level} on ${key(level, driver)}`),
-    options.keyed === true ? `left join ${s}.item_locale k on ${key("k", driver)}` : "",
-    options.pointer === true ? `join ${s}.node_version h on h.id = p.id` : "",
-    `join ${s}.node_version v0 on v0.id = ${driver}.id and v0.version = 0`,
-    `where ${within("nv")} and not exists (select 1 from ${s}.node_version newer where newer.id = ${head}.id and newer.version > ${head}.version and ${within("newer")})`,
+    `join ${schema}.node_version nv on ${key("nv", driver)}`,
+    `join ${schema}.node n on n.id = ${driver}.id`,
+    ...Array.map(
+      levels,
+      (level) => `join ${schema}.${level}_version ${level} on ${key(level, driver)}`,
+    ),
+    options.keyed === true ? `left join ${schema}.item_locale k on ${key("k", driver)}` : "",
+    options.pointer === true ? `join ${schema}.node_version h on h.id = p.id` : "",
+    `join ${schema}.node_version v0 on v0.id = ${driver}.id and v0.version = 0`,
+    `where ${within("nv")} and not exists (select 1 from ${schema}.node_version newer where newer.id = ${head}.id and newer.version > ${head}.version and ${within("newer")})`,
   ].join(" ");
 };
 
@@ -499,10 +513,12 @@ class FencedSchemaError extends Schema.TaggedError<FencedSchemaError>()("FencedS
   cause: Schema.Defect(),
 }) {}
 
-const fencedId = (g: string) => `('00000000-0000-4000-b000-' || lpad((${g})::text, 12, '0'))::uuid`;
+const fencedId = (group: string) =>
+  `('00000000-0000-4000-b000-' || lpad((${group})::text, 12, '0'))::uuid`;
 
 /** `n`th of a generated tree's irregular nodes, clear of the generated ones. */
-const oddId = (n: number) => `00000000-0000-4000-b000-1000000000${String(n).padStart(2, "0")}`;
+const oddId = (count: number) =>
+  `00000000-0000-4000-b000-1000000000${globalThis.String(count).padStart(2, "0")}`;
 
 const NO_MARKER = oddId(1); // v1 skips the bottom marker (the top one at K = 1)
 
@@ -531,54 +547,57 @@ const seedTree = Effect.fn("leafFence.seedTree")(function* (tree: FencedTree, no
     try: () => generateMigration(from, to),
     catch: (cause) => new FencedSchemaError({ cause }),
   });
-  const s = tree.schema;
+  const schema = tree.schema;
   const levels = [...tree.markers, "item"];
   const bottom = tree.markers[tree.markers.length - 1] ?? "m1";
-  const levelRow = (level: string, id: string, v: number) =>
+  const levelRow = (level: string, id: string, value: number) =>
     level === "item"
-      ? `INSERT INTO ${s}.item_version (id, version, title) VALUES ('${id}', ${v}, 'odd${v}')`
-      : `INSERT INTO ${s}.${level}_version (id, version) VALUES ('${id}', ${v})`;
+      ? `INSERT INTO ${schema}.item_version (id, version, title) VALUES ('${id}', ${value}, 'odd${value}')`
+      : `INSERT INTO ${schema}.${level}_version (id, version) VALUES ('${id}', ${value})`;
   const odd = (id: string, stable: ReadonlyArray<string>, atOne: ReadonlyArray<string>) => [
-    `INSERT INTO ${s}.node (id, type, scope) VALUES ('${id}', 'item', 1)`,
-    ...Arr.map(stable, (level) => `INSERT INTO ${s}.${level} (id, type) VALUES ('${id}', 'item')`),
-    `INSERT INTO ${s}.node_version (id, version, action) VALUES ('${id}', 0, 'create'), ('${id}', 1, 'update')`,
-    ...Arr.map(levels, (level) => levelRow(level, id, 0)),
-    ...Arr.map(atOne, (level) => levelRow(level, id, 1)),
-    `INSERT INTO ${s}.live_pointer (id, version) VALUES ('${id}', 1)`,
+    `INSERT INTO ${schema}.node (id, type, scope) VALUES ('${id}', 'item', 1)`,
+    ...Array.map(
+      stable,
+      (level) => `INSERT INTO ${schema}.${level} (id, type) VALUES ('${id}', 'item')`,
+    ),
+    `INSERT INTO ${schema}.node_version (id, version, action) VALUES ('${id}', 0, 'create'), ('${id}', 1, 'update')`,
+    ...Array.map(levels, (level) => levelRow(level, id, 0)),
+    ...Array.map(atOne, (level) => levelRow(level, id, 1)),
+    `INSERT INTO ${schema}.live_pointer (id, version) VALUES ('${id}', 1)`,
   ];
   yield* execAll([
     ...ddl,
     `CREATE TEMPORARY TABLE fence_ids ON COMMIT DROP AS SELECT g, ${fencedId("g")} AS id FROM generate_series(1, ${nodes}) g`,
-    `INSERT INTO ${s}.node (id, type, scope) SELECT id, 'item', g % 100 FROM fence_ids`,
-    ...Arr.map(
+    `INSERT INTO ${schema}.node (id, type, scope) SELECT id, 'item', g % 100 FROM fence_ids`,
+    ...Array.map(
       levels,
-      (level) => `INSERT INTO ${s}.${level} (id, type) SELECT id, 'item' FROM fence_ids`,
+      (level) => `INSERT INTO ${schema}.${level} (id, type) SELECT id, 'item' FROM fence_ids`,
     ),
-    `INSERT INTO ${s}.node_version (id, version, action, timestamp) SELECT id, v, CASE WHEN v = 0 THEN 'create' WHEN g % 10 = 0 THEN 'delete' ELSE 'update' END, timestamptz '2026-01-01' + (g * 2 + v) * interval '1 second' FROM fence_ids, generate_series(0, 1) v`,
-    ...Arr.map(tree.markers, (level, i) =>
+    `INSERT INTO ${schema}.node_version (id, version, action, timestamp) SELECT id, v, CASE WHEN v = 0 THEN 'create' WHEN g % 10 = 0 THEN 'delete' ELSE 'update' END, timestamptz '2026-01-01' + (g * 2 + v) * interval '1 second' FROM fence_ids, generate_series(0, 1) v`,
+    ...Array.map(tree.markers, (level, index) =>
       tree.columns
-        ? `INSERT INTO ${s}.${level}_version (id, version, c${i + 1}) SELECT id, v, CASE WHEN g % 7 = 0 THEN NULL ELSE '${level}-' || lpad(((g * 31) % ${nodes})::text, 6, '0') || '-' || v END FROM fence_ids, generate_series(0, 1) v`
-        : `INSERT INTO ${s}.${level}_version (id, version) SELECT id, v FROM fence_ids, generate_series(0, 1) v`,
+        ? `INSERT INTO ${schema}.${level}_version (id, version, c${index + 1}) SELECT id, v, CASE WHEN g % 7 = 0 THEN NULL ELSE '${level}-' || lpad(((g * 31) % ${nodes})::text, 6, '0') || '-' || v END FROM fence_ids, generate_series(0, 1) v`
+        : `INSERT INTO ${schema}.${level}_version (id, version) SELECT id, v FROM fence_ids, generate_series(0, 1) v`,
     ),
-    `INSERT INTO ${s}.item_version (id, version, title) SELECT id, v, 'title ' || lpad(((g * 7919) % ${nodes})::text, 6, '0') || '-' || v FROM fence_ids, generate_series(0, 1) v`,
-    `INSERT INTO ${s}.item_locale (id, version, locale, abstract) SELECT id, 1, l, l || g FROM fence_ids, unnest(ARRAY['en', 'fr']) l WHERE g % 3 = 0`,
-    `INSERT INTO ${s}.item_locale (id, version, locale, abstract) SELECT id, 0, 'en', NULL FROM fence_ids WHERE g % 3 = 1`,
-    `INSERT INTO ${s}.live_pointer (id, version, at) SELECT id, CASE WHEN g % 4 = 2 THEN NULL ELSE g % 2 END, now() - interval '1 day' FROM fence_ids WHERE g % 4 <> 3`,
-    `INSERT INTO ${s}.live_pointer (id, version, at) SELECT id, 1, now() + interval '1 day' FROM fence_ids WHERE g % 8 = 0`,
+    `INSERT INTO ${schema}.item_version (id, version, title) SELECT id, v, 'title ' || lpad(((g * 7919) % ${nodes})::text, 6, '0') || '-' || v FROM fence_ids, generate_series(0, 1) v`,
+    `INSERT INTO ${schema}.item_locale (id, version, locale, abstract) SELECT id, 1, l, l || g FROM fence_ids, unnest(ARRAY['en', 'fr']) l WHERE g % 3 = 0`,
+    `INSERT INTO ${schema}.item_locale (id, version, locale, abstract) SELECT id, 0, 'en', NULL FROM fence_ids WHERE g % 3 = 1`,
+    `INSERT INTO ${schema}.live_pointer (id, version, at) SELECT id, CASE WHEN g % 4 = 2 THEN NULL ELSE g % 2 END, now() - interval '1 day' FROM fence_ids WHERE g % 4 <> 3`,
+    `INSERT INTO ${schema}.live_pointer (id, version, at) SELECT id, 1, now() + interval '1 day' FROM fence_ids WHERE g % 8 = 0`,
     ...unchecked([
       ...odd(
         NO_MARKER,
         levels,
-        Arr.filter(levels, (level) => level !== bottom),
+        Array.filter(levels, (level) => level !== bottom),
       ),
       ...odd(NO_LEAF, levels, tree.markers),
     ]),
     `CREATE TEMPORARY TABLE fence_parent ON COMMIT DROP AS SELECT g AS id, ${fencedId(`1 + (g * 13) % ${nodes}`)} AS item_id FROM generate_series(1, 10000) g`,
     `ALTER TABLE fence_parent ADD PRIMARY KEY (id)`,
-    `CREATE INDEX ${TITLE_INDEX} ON ${s}.item_version (title, id)`,
-    `CREATE INDEX ${CREATED_INDEX} ON ${s}.node_version (timestamp)`,
-    `CREATE INDEX ${SCOPE_INDEX} ON ${s}.node (scope)`,
-    ...(tree.columns ? [`CREATE INDEX ${MARKER_INDEX} ON ${s}.m1_version (c1, id)`] : []),
+    `CREATE INDEX ${TITLE_INDEX} ON ${schema}.item_version (title, id)`,
+    `CREATE INDEX ${CREATED_INDEX} ON ${schema}.node_version (timestamp)`,
+    `CREATE INDEX ${SCOPE_INDEX} ON ${schema}.node (scope)`,
+    ...(tree.columns ? [`CREATE INDEX ${MARKER_INDEX} ON ${schema}.m1_version (c1, id)`] : []),
     `ANALYZE`,
   ]);
 });
@@ -592,8 +611,10 @@ const PLAN_NODES = 50000;
 
 /** Every relation a plan node scans, by alias, in its subtree outside subplans. */
 const aliasesUnder = (plan: PlanNode): ReadonlyArray<string> =>
-  Arr.flatMap(joinedNodes(plan), (n) =>
-    n["Relation Name"] === undefined ? [] : [n.Alias ?? n["Relation Name"]],
+  Array.flatMap(joinedNodes(plan), (joinedNode) =>
+    joinedNode["Relation Name"] === undefined
+      ? []
+      : [joinedNode.Alias ?? joinedNode["Relation Name"]],
   );
 
 /** Every node of a plan tree outside subplans. */
@@ -601,15 +622,15 @@ const subtrees = (plan: PlanNode): ReadonlyArray<PlanNode> => joinedNodes(plan);
 
 /** A plan's sequential scans. */
 const seqScans = (nodes: ReadonlyArray<PlanNode>) =>
-  Arr.filter(nodes, (n) => n["Node Type"] === "Seq Scan");
+  Array.filter(nodes, (planNode) => planNode["Node Type"] === "Seq Scan");
 
 /** A plan's full sorts (an Incremental Sort on a presorted prefix is not one). */
 const sorts = (nodes: ReadonlyArray<PlanNode>) =>
-  Arr.filter(nodes, (n) => n["Node Type"] === "Sort");
+  Array.filter(nodes, (planNode) => planNode["Node Type"] === "Sort");
 
 /** Whether a plan scans `index`. */
 const uses = (nodes: ReadonlyArray<PlanNode>, index: string) =>
-  Arr.some(nodes, (n) => n["Index Name"] === index);
+  Array.some(nodes, (planNode) => planNode["Index Name"] === index);
 
 /**
  * Whether the tail's tables form one subtree of `query`'s plan holding
@@ -617,17 +638,20 @@ const uses = (nodes: ReadonlyArray<PlanNode>, index: string) =>
  * structural pin that keeps planning flat.
  */
 const outsideTail = Effect.fn("leafFence.outsideTail")(function* (tree: FencedTree, query: string) {
-  const tail = Arr.map(tree.tail, (level) => `${level}_version`);
+  const tail = Array.map(tree.tail, (level) => `${level}_version`);
   const [root] = yield* explainRoot(query);
+
   const plan = root ?? { "Node Type": "none" };
   const all = aliasesUnder(plan);
-  const unit = Arr.findFirst(subtrees(plan), (n) => {
-    const under = aliasesUnder(n);
-    return under.length === tail.length && Arr.every(tail, (t) => Arr.contains(under, t));
+  const unit = Array.findFirst(subtrees(plan), (subtree) => {
+    const under = aliasesUnder(subtree);
+    return (
+      under.length === tail.length && Array.every(tail, (target) => Array.contains(under, target))
+    );
   });
   return {
     unit: Option.isSome(unit),
-    outside: Arr.filter(all, (alias) => !Arr.contains(tail, alias)),
+    outside: Array.filter(all, (alias) => !Array.contains(tail, alias)),
   };
 });
 
@@ -659,7 +683,7 @@ integrationLayerWith(
               }),
             { concurrency: 1 },
           );
-          Arr.forEach(results, (result) => {
+          Array.forEach(results, (result) => {
             const { view, rows, missing, extra } = result;
             // The oracle is the plain-join form; the view is the fenced one.
             expect(result.oracle, `${view}: the oracle`).not.toContain("lateral");
@@ -678,20 +702,20 @@ integrationLayerWith(
           const views = yield* releasedViews;
           yield* seedFixture;
           const points = [
-            ...Arr.map([0n, 1n, 2n], (version) => ({
+            ...Array.map([0n, 1n, 2n], (version) => ({
               label: `version ${version}`,
               point: { version },
               within: (table: string) => `(${table}."version" <= ${version})`,
             })),
-            ...Arr.map(["2026-01-15T00:00:00Z", "2026-02-15T00:00:00Z"], (iso) => ({
+            ...Array.map(["2026-01-15T00:00:00Z", "2026-02-15T00:00:00Z"], (iso) => ({
               label: iso,
               point: { at: date(iso) },
               within: (table: string) => `(${table}."timestamp" <= '${iso}')`,
             })),
           ];
           const results = yield* Effect.forEach(
-            Arr.flatMap(FIXTURE_LEAVES, (leaf) =>
-              Arr.map(points, ({ label, point, within }) => ({
+            Array.flatMap(FIXTURE_LEAVES, (leaf) =>
+              Array.map(points, ({ label, point, within }) => ({
                 label: `${leaf} at ${label}`,
                 query: sql`select * from ${ontologyViews.asOf(leaf, point)}`,
                 oracle: releasedAsOf(views, leaf, within),
@@ -701,10 +725,10 @@ integrationLayerWith(
               Effect.map(difference(query, oracle), (result) => ({ label, ...result })),
             { concurrency: 1 },
           );
-          Arr.forEach(results, ({ label, missing, extra }) => {
+          Array.forEach(results, ({ label, missing, extra }) => {
             expect({ label, missing, extra }).toEqual({ label, missing: 0, extra: 0 });
           });
-          const rows = Arr.reduce(results, 0, (total, result) => total + (result.rows ?? 0));
+          const rows = Array.reduce(results, 0, (total, result) => total + (result.rows ?? 0));
           expect(rows, "asOf returns rows, so the check is not vacuous").toBeGreaterThan(0);
         }),
       ),
@@ -748,7 +772,7 @@ integrationLayerWith(
       inTestTransaction(
         Effect.gen(function* () {
           yield* seedTree(tree, 300);
-          const s = tree.schema;
+          const schema = tree.schema;
           const odd = ODD.map((id) => `'${id}'`).join(", ");
           const cases = [
             { view: "item_view", oracle: releasedForm(tree, {}) },
@@ -765,16 +789,16 @@ integrationLayerWith(
               Effect.gen(function* () {
                 return {
                   view,
-                  columns: yield* columnsOf(s, view),
-                  oracleColumns: yield* oracleColumnsOf(`${s}_${view}`, oracle),
-                  odd: yield* countOf(`select * from ${s}.${view} where id in (${odd})`),
+                  columns: yield* columnsOf(schema, view),
+                  oracleColumns: yield* oracleColumnsOf(`${schema}_${view}`, oracle),
+                  odd: yield* countOf(`select * from ${schema}.${view} where id in (${odd})`),
                   oracleOdd: yield* countOf(`select * from (${oracle}) o where id in (${odd})`),
-                  ...(yield* difference(sql.raw(`select * from ${s}.${view}`), oracle)),
+                  ...(yield* difference(sql.raw(`select * from ${schema}.${view}`), oracle)),
                 };
               }),
             { concurrency: 1 },
           );
-          Arr.forEach(results, (result) => {
+          Array.forEach(results, (result) => {
             const { view, rows, missing, extra } = result;
             expect({ view, missing, extra }).toEqual({ view, missing: 0, extra: 0 });
             expect(rows, `${view} is non-empty`).toBeGreaterThan(0);
@@ -790,17 +814,17 @@ integrationLayerWith(
             {
               label: "version 0",
               point: { version: 0n },
-              within: (t: string) => `${t}.version <= 0`,
+              within: (target: string) => `${target}.version <= 0`,
             },
             {
               label: "version 1",
               point: { version: 1n },
-              within: (t: string) => `${t}.version <= 1`,
+              within: (target: string) => `${target}.version <= 1`,
             },
             {
               label: "a time between versions",
               point: { at: date("2026-01-01T00:05:00Z") },
-              within: (t: string) => `${t}."timestamp" <= '2026-01-01T00:05:00Z'`,
+              within: (target: string) => `${target}."timestamp" <= '2026-01-01T00:05:00Z'`,
             },
           ];
           const asOf = yield* Effect.forEach(
@@ -815,7 +839,7 @@ integrationLayerWith(
               ),
             { concurrency: 1 },
           );
-          Arr.forEach(asOf, ({ label, rows, missing, extra }) => {
+          Array.forEach(asOf, ({ label, rows, missing, extra }) => {
             expect({ label, missing, extra }).toEqual({ label, missing: 0, extra: 0 });
             expect(rows, `asOf ${label} is non-empty`).toBeGreaterThan(0);
           });
@@ -858,7 +882,10 @@ integrationLayerWith(
               `SELECT p.id AS parent, v.* FROM fence_parent p JOIN ${view} v ON v.id = p.item_id WHERE p.id BETWEEN 1 AND 20`,
             );
             expect(
-              Arr.filter(seqScans(join), (n) => n["Relation Name"] !== "fence_parent"),
+              Array.filter(
+                seqScans(join),
+                (seqScan) => seqScan["Relation Name"] !== "fence_parent",
+              ),
             ).toEqual([]);
 
             // The structural pin that keeps planning flat: the tail's tables

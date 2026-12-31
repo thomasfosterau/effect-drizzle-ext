@@ -3,7 +3,7 @@ import { layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -55,7 +55,7 @@ const inRolledBackTransaction = <A>(
     const sql = yield* PgClient.PgClient;
     const seen = yield* Ref.make(Option.none<A>());
     const statements = steps.flatMap((step) => {
-      if (P.isString(step)) return [step];
+      if (Predicate.isString(step)) return [step];
       const plan = planExtras(...step);
       return splitStatements(renderExtrasMigration([...plan.before, ...plan.after]));
     });
@@ -147,6 +147,7 @@ layer(pgClient, { excludeTestServices: true })((it) => {
             select conname from pg_constraint
             where contypid = 'public.extras_email'::regtype order by conname`;
               const tooLong = yield* Effect.result(sql`select repeat('a', 300)::extras_email`);
+
               return {
                 attributes: attributes.map((row) => row.attname),
                 constraints: constraints.map((row) => row.conname),
@@ -294,6 +295,7 @@ layer(pgClient, { excludeTestServices: true })((it) => {
             Effect.gen(function* () {
               const functions = yield* sql<{ n: number }>`
                 select count(*)::int as n from pg_proc where proname like 'extras\\_%'`;
+
               return { functions, slug: yield* insertedSlug(sql) };
             }),
         );

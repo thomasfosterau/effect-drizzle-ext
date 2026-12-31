@@ -47,16 +47,18 @@ const seedWork = Effect.fn("pointersKeyed.seedWork")(function* (
   yield* exec(`INSERT INTO ontology.work (id, type) VALUES ('${id}', '${leaf}')`);
   yield* exec(`INSERT INTO ontology.${leaf} (id, type) VALUES ('${id}', '${leaf}')`);
   yield* Effect.forEach(
-    Array.from({ length: versions }, (_, v) => v),
-    (v) =>
+    Array.from({ length: versions }, (_, index) => index),
+    (value) =>
       Effect.gen(function* () {
         yield* exec(
-          `INSERT INTO ontology.node_version (id, version, action) VALUES ('${id}', ${v}, '${v === 0 ? "create" : "update"}')`,
+          `INSERT INTO ontology.node_version (id, version, action) VALUES ('${id}', ${value}, '${value === 0 ? "create" : "update"}')`,
         );
         yield* exec(
-          `INSERT INTO ontology.work_version (id, version, title) VALUES ('${id}', ${v}, 't${v}')`,
+          `INSERT INTO ontology.work_version (id, version, title) VALUES ('${id}', ${value}, 't${value}')`,
         );
-        yield* exec(`INSERT INTO ontology.${leaf}_version (id, version) VALUES ('${id}', ${v})`);
+        yield* exec(
+          `INSERT INTO ontology.${leaf}_version (id, version) VALUES ('${id}', ${value})`,
+        );
       }),
     { concurrency: 1, discard: true },
   );

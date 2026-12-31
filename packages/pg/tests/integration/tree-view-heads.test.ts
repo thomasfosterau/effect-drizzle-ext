@@ -29,10 +29,10 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { sql } from "drizzle-orm";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { describe, expect } from "vite-plus/test";
 import { integrationLayerWith } from "./database-url.ts";
 import {
@@ -70,14 +70,15 @@ const trunkAsOf = (views: ViewDefinitions, leaf: string, where: string): string 
   // Empty for a view the chain never defined, which the `toContain` then reports.
   const view = viewOf(views, `${leaf}_view`);
   expect(view).toContain(MAX_HEAD);
-  return Str.replace(
+  return String.replace(
     MAX_HEAD,
     `from "ontology"."node_version" where ${where} group by "ontology"."node_version"."id"`,
   )(view);
 };
 
 /** `n`th id of this file's fixed nodes (`…-8000-0000000003nn`), clear of the other specs'. */
-const idOf = (n: number) => `00000000-0000-4000-8000-0000000003${String(n).padStart(2, "0")}`;
+const idOf = (count: number) =>
+  `00000000-0000-4000-8000-0000000003${globalThis.String(count).padStart(2, "0")}`;
 
 const B1 = idOf(1); // book, three versions
 const B2 = idOf(2); // book, deleted head
@@ -95,45 +96,45 @@ const O1 = idOf(13); // organisation, plain
 const B6 = idOf(14); // book, v1 and v2 share one timestamp
 const B7 = idOf(15); // book, v1 backdated to before v0
 
-/** Version `v`'s timestamp: the first of month `v + 1` of 2026. */
-const at = (v: number) => `2026-${String(v + 1).padStart(2, "0")}-01T00:00:00Z`;
+/** Version `value`'s timestamp: the first of month `v + 1` of 2026. */
+const at = (value: number) => `2026-${globalThis.String(value + 1).padStart(2, "0")}-01T00:00:00Z`;
 
 const node = (id: string, type: string, stable: ReadonlyArray<string>) => [
   `INSERT INTO ontology.node (id, type) VALUES ('${id}', '${type}')`,
-  ...Arr.map(
+  ...Array.map(
     stable,
     (table) => `INSERT INTO ontology.${table} (id, type) VALUES ('${id}', '${type}')`,
   ),
 ];
 
-const root = (id: string, v: number, action: string, when = at(v)) =>
-  `INSERT INTO ontology.node_version (id, version, action, timestamp) VALUES ('${id}', ${v}, '${action}', '${when}')`;
+const root = (id: string, value: number, action: string, when = at(value)) =>
+  `INSERT INTO ontology.node_version (id, version, action, timestamp) VALUES ('${id}', ${value}, '${action}', '${when}')`;
 
-const row = (table: string, id: string, v: number, extra = "") => {
-  const [columns, values] = Str.isNonEmpty(extra) ? extra.split("|") : ["", ""];
-  return `INSERT INTO ontology.${table} (id, version${columns ? `, ${columns}` : ""}) VALUES ('${id}', ${v}${values ? `, ${values}` : ""})`;
+const row = (table: string, id: string, value: number, extra = "") => {
+  const [columns, values] = String.isNonEmpty(extra) ? extra.split("|") : ["", ""];
+  return `INSERT INTO ontology.${table} (id, version${columns ? `, ${columns}` : ""}) VALUES ('${id}', ${value}${values ? `, ${values}` : ""})`;
 };
 
 /** A full book version: the root, the work spine and the leaf. */
-const bookAt = (id: string, v: number, action: string, when = at(v)) => [
-  root(id, v, action, when),
-  row("work_version", id, v, `title|'b${v}'`),
-  row("book_version", id, v, `pages|${100 + v}`),
+const bookAt = (id: string, value: number, action: string, when = at(value)) => [
+  root(id, value, action, when),
+  row("work_version", id, value, `title|'b${value}'`),
+  row("book_version", id, value, `pages|${100 + value}`),
 ];
 
-const essayAt = (id: string, v: number, action: string, locales: ReadonlyArray<string>) => [
-  root(id, v, action),
-  row("work_version", id, v, `title|'e${v}'`),
-  row("essay_version", id, v),
-  ...Arr.map(locales, (locale) =>
-    row("essay_locale", id, v, `locale, abstract|'${locale}', '${locale}${v}'`),
+const essayAt = (id: string, value: number, action: string, locales: ReadonlyArray<string>) => [
+  root(id, value, action),
+  row("work_version", id, value, `title|'e${value}'`),
+  row("essay_version", id, value),
+  ...Array.map(locales, (locale) =>
+    row("essay_locale", id, value, `locale, abstract|'${locale}', '${locale}${value}'`),
   ),
 ];
 
-const agentAt = (id: string, v: number, action: string, leaf: string) => [
-  root(id, v, action),
-  row("agent_version", id, v),
-  row(`${leaf}_version`, id, v),
+const agentAt = (id: string, value: number, action: string, leaf: string) => [
+  root(id, value, action),
+  row("agent_version", id, value),
+  row(`${leaf}_version`, id, value),
 ];
 
 const pointAt = (id: string, version: string, when = "now()") =>
@@ -281,7 +282,8 @@ const headsOf = Effect.fn("viewHeads.headsOf")(function* (view: string, id: stri
       `SELECT version::text AS version, action FROM ontology.${view} WHERE id = '${id}' ORDER BY version`,
     ),
   );
-  return Arr.map(result.rows, (r) => [Number(r.version), r.action] as const);
+
+  return Array.map(result.rows, (value) => [Number(value.version), value.action] as const);
 });
 
 /** `asOf(leaf, point)`'s `(version, action)` rows for `id`. */
@@ -294,7 +296,8 @@ const asOfHeads = Effect.fn("viewHeads.asOfHeads")(function* (
   const result = yield* tx.execute<{ readonly version: string; readonly action: string }>(
     sql`select version::text as version, action from ${ontologyViews.asOf(leaf, point)} where id = ${id}`,
   );
-  return Arr.map(result.rows, (r) => [Number(r.version), r.action] as const);
+
+  return Array.map(result.rows, (value) => [Number(value.version), value.action] as const);
 });
 
 // ── Plans ────────────────────────────────────────────────────────────────
@@ -339,7 +342,7 @@ integrationLayerWith(
               ),
             { concurrency: 1 },
           );
-          Arr.forEach(results, ([view, { rows, missing, extra }]) => {
+          Array.forEach(results, ([view, { rows, missing, extra }]) => {
             // The oracle really is the old, grouped-max form; the view is not.
             expect(viewOf(views, view)).toContain(`max("version") as "head_version"`);
             expect({ view, missing, extra }).toEqual({ view, missing: 0, extra: 0 });
@@ -354,19 +357,19 @@ integrationLayerWith(
         Effect.gen(function* () {
           const views = yield* trunkViews;
           yield* seedHistories;
-          const byVersion = Arr.flatMap(LEAVES, (leaf) =>
-            Arr.map(VERSION_POINTS, ({ version, nonEmpty }) => ({
-              expectNonEmpty: Arr.contains(nonEmpty, leaf),
+          const byVersion = Array.flatMap(LEAVES, (leaf) =>
+            Array.map(VERSION_POINTS, ({ version, nonEmpty }) => ({
+              expectNonEmpty: Array.contains(nonEmpty, leaf),
               label: `${leaf} at version ${version}`,
               query: sql`select * from ${ontologyViews.asOf(leaf, { version })}`,
               oracle: trunkAsOf(views, leaf, `"ontology"."node_version"."version" <= ${version}`),
             })),
           );
           // A `Date` point is still accepted, and must resolve the same rows.
-          const byTime = Arr.flatMap(LEAVES, (leaf) =>
-            Arr.flatMap(TIME_POINTS, ({ iso, nonEmpty }) =>
-              Arr.map([DateTime.makeUnsafe(iso), date(iso)], (point) => ({
-                expectNonEmpty: Arr.contains(nonEmpty, leaf),
+          const byTime = Array.flatMap(LEAVES, (leaf) =>
+            Array.flatMap(TIME_POINTS, ({ iso, nonEmpty }) =>
+              Array.map([DateTime.makeUnsafe(iso), date(iso)], (point) => ({
+                expectNonEmpty: Array.contains(nonEmpty, leaf),
                 label: `${leaf} at ${iso}${DateTime.isDateTime(point) ? "" : " (Date)"}`,
                 query: sql`select * from ${ontologyViews.asOf(leaf, { at: point })}`,
                 oracle: trunkAsOf(views, leaf, `"ontology"."node_version"."timestamp" <= '${iso}'`),
@@ -383,7 +386,7 @@ integrationLayerWith(
               })),
             { concurrency: 1 },
           );
-          Arr.forEach(results, ({ label, rows, missing, extra, expectNonEmpty }) => {
+          Array.forEach(results, ({ label, rows, missing, extra, expectNonEmpty }) => {
             expect({ label, missing, extra }).toEqual({ label, missing: 0, extra: 0 });
             // Per point, so an empty == empty comparison cannot pass silently.
             expect({ label, nonEmpty: (rows ?? 0) > 0 }).toEqual({
@@ -487,9 +490,11 @@ integrationLayerWith(
               "SELECT * FROM ontology.book_view ORDER BY title, id LIMIT 20",
             );
             expect(aggregates(nodes)).toEqual([]);
-            expect(Arr.some(nodes, (n) => n["Index Name"] === PROBE_INDEX)).toBe(true);
+            expect(Array.some(nodes, (planNode) => planNode["Index Name"] === PROBE_INDEX)).toBe(
+              true,
+            );
             // Nothing sorts: the index supplies the order, so the LIMIT stops early.
-            expect(Arr.some(nodes, (n) => n["Node Type"] === "Sort")).toBe(false);
+            expect(Array.some(nodes, (planNode) => planNode["Node Type"] === "Sort")).toBe(false);
           }),
         ),
     );
@@ -507,16 +512,20 @@ integrationLayerWith(
               "SELECT * FROM ontology.work_view ORDER BY title, id LIMIT 20",
             );
             expect(aggregates(branch)).toEqual([]);
-            expect(Arr.some(branch, (n) => n["Index Name"] === PROBE_INDEX)).toBe(true);
-            expect(Arr.some(branch, (n) => n["Node Type"] === "Sort")).toBe(false);
+            expect(Array.some(branch, (planNode) => planNode["Index Name"] === PROBE_INDEX)).toBe(
+              true,
+            );
+            expect(Array.some(branch, (planNode) => planNode["Node Type"] === "Sort")).toBe(false);
             const keyed = yield* explain(
               "SELECT * FROM ontology.essay_locale_view WHERE id = '00000000-0000-4000-9000-000000003100'",
             );
             expect(aggregates(keyed)).toEqual([]);
             expect(
-              Arr.some(
+              Array.some(
                 keyed,
-                (n) => n["Node Type"] === "Seq Scan" && n["Relation Name"] === "node_version",
+                (planNode) =>
+                  planNode["Node Type"] === "Seq Scan" &&
+                  planNode["Relation Name"] === "node_version",
               ),
             ).toBe(false);
           }),

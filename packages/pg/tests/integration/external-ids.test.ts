@@ -26,8 +26,8 @@ const node = pgTable("external_ids_node", { id: uuid("id").primaryKey() });
 const externalIds = makeExternalIdTable({ identity: node, name: "external_ids_spec" });
 const store = makeExternalIdStore({ table: externalIds, CurrentTransaction });
 
-const A = "00000000-0000-4000-8000-00000000000a";
-const B = "00000000-0000-4000-8000-00000000000b";
+const firstText = "00000000-0000-4000-8000-00000000000a";
+const secondText = "00000000-0000-4000-8000-00000000000b";
 
 const seed = Effect.fn("externalIds.seed")(function* () {
   const tx = yield* CurrentTransaction;
@@ -49,20 +49,20 @@ integrationLayer(database)((it) => {
     it.effect("links once, reports a present link, and never moves a taken one", () =>
       run(
         Effect.gen(function* () {
-          expect(yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: A })).toBe(
-            "linked",
-          );
-          expect(yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: A })).toBe(
-            "present",
-          );
-          expect(yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: B })).toBe(
-            "taken",
-          );
-          expect(yield* store.link({ authority: "viaf", externalId: "1", nodeId: A })).toBe(
+          expect(
+            yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: firstText }),
+          ).toBe("linked");
+          expect(
+            yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: firstText }),
+          ).toBe("present");
+          expect(
+            yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: secondText }),
+          ).toBe("taken");
+          expect(yield* store.link({ authority: "viaf", externalId: "1", nodeId: firstText })).toBe(
             "linked",
           );
           const second = yield* attemptInSavepoint(
-            store.link({ authority: "wikidata", externalId: "Q2", nodeId: A }),
+            store.link({ authority: "wikidata", externalId: "Q2", nodeId: firstText }),
           );
           expect(Exit.isFailure(second)).toBe(true);
         }),
@@ -72,17 +72,17 @@ integrationLayer(database)((it) => {
     it.effect("looks up by authority and lists a node's links", () =>
       run(
         Effect.gen(function* () {
-          yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: A });
-          yield* store.link({ authority: "wikidata", externalId: "Q2", nodeId: B });
-          yield* store.link({ authority: "viaf", externalId: "Q2", nodeId: A });
+          yield* store.link({ authority: "wikidata", externalId: "Q1", nodeId: firstText });
+          yield* store.link({ authority: "wikidata", externalId: "Q2", nodeId: secondText });
+          yield* store.link({ authority: "viaf", externalId: "Q2", nodeId: firstText });
           const found = yield* store.lookup("wikidata", ["Q1", "Q2", "Q3", "Q1"]);
-          expect(HashMap.get(found, "Q1")).toEqual(Option.some(A));
-          expect(HashMap.get(found, "Q2")).toEqual(Option.some(B));
+          expect(HashMap.get(found, "Q1")).toEqual(Option.some(firstText));
+          expect(HashMap.get(found, "Q2")).toEqual(Option.some(secondText));
           expect(HashMap.size(found)).toBe(2);
           expect(HashMap.size(yield* store.lookup("wikidata", []))).toBe(0);
-          expect(yield* store.linksOf(A)).toEqual([
-            { authority: "viaf", externalId: "Q2", nodeId: A },
-            { authority: "wikidata", externalId: "Q1", nodeId: A },
+          expect(yield* store.linksOf(firstText)).toEqual([
+            { authority: "viaf", externalId: "Q2", nodeId: firstText },
+            { authority: "wikidata", externalId: "Q1", nodeId: firstText },
           ]);
           expect(yield* store.linksOf("not-a-uuid")).toEqual([]);
         }),

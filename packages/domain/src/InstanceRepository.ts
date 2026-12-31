@@ -11,13 +11,13 @@ import { VersionConflict } from "@thomasfosterau/effect-domain/Errors";
 import { OpenStatement } from "@thomasfosterau/effect-domain";
 import type * as Repository from "@thomasfosterau/effect-domain/Repository";
 import type * as Type from "@thomasfosterau/effect-domain/Type";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { type ChainConflict, storedStateInvalid } from "./internal/failures.ts";
 import { encodeFields, localeLevel, localisationOf, storedFields } from "./internal/fields.ts";
@@ -115,8 +115,8 @@ const orDefect = <A>(option: Option.Option<A>, message: string): Effect.Effect<A
 
 /** The holder whose type is below every other's: the leaf the node is of. */
 const mostSpecific = <H extends { readonly member: Type.Any }>(found: ReadonlyArray<H>) =>
-  Arr.findFirst(found, ({ member }) =>
-    Arr.every(found, (other) => Arr.contains(member.ancestors, other.member.name)),
+  Array.findFirst(found, ({ member }) =>
+    Array.every(found, (other) => Array.contains(member.ancestors, other.member.name)),
   );
 
 /**
@@ -168,13 +168,16 @@ export const layer = <
   const decodeStored = Schema.decodeUnknownEffect(aggregate.stored);
   const typeOf = (name: string): Effect.Effect<Members> =>
     orDefect(
-      Arr.findFirst(aggregate.members, (member) => member.name === name),
+      Array.findFirst(aggregate.members, (member) => member.name === name),
       `${name} is not in ${aggregate.name}'s aggregate`,
     );
 
   /** The leaf of `name`: the tree was derived from this aggregate, so it has every member's. */
   const leafOf = (name: string): Effect.Effect<LeafStore<E, I>> =>
-    orDefect(R.get(chain, name), `no chain for type ${name}: derive the tree with OntologyTree`);
+    orDefect(
+      Record.get(chain, name),
+      `no chain for type ${name}: derive the tree with OntologyTree`,
+    );
 
   const chainOps = onChain(CurrentTransaction, aggregate.name);
 
@@ -194,18 +197,19 @@ export const layer = <
           ),
         { concurrency: 1 },
       ),
-      Arr.getSomes,
+      Array.getSomes,
     );
 
   /** The open statements `row` names, in their encoded form, as `stored` decodes them. */
   const statementsOf = (key: string, row: Row) =>
-    Option.match(Option.filter(R.get(row, STATEMENTS_FIELD), P.isString), {
+    Option.match(Option.filter(Record.get(row, STATEMENTS_FIELD), Predicate.isString), {
       onNone: () => Effect.succeed<OpenStatement.Statements>([]),
       onSome: (hash) =>
         Effect.flatMap(
           Effect.catchIf(
             statements.get(hash),
-            (error): error is StoredDocumentInvalid => P.isTagged(error, "StoredDocumentInvalid"),
+            (error): error is StoredDocumentInvalid =>
+              Predicate.isTagged(error, "StoredDocumentInvalid"),
             (error) => Effect.fail(storedStateInvalid(aggregate.name, key)(error)),
           ),
           (stored) =>
@@ -240,6 +244,7 @@ export const layer = <
           }),
           invalid,
         );
+
         return Option.some({ state: instance, version: snapshot.version });
       }),
     );
@@ -250,7 +255,7 @@ export const layer = <
   const rowOf = (type: Members, instance: Type.Instance<Members>) =>
     Effect.zipWith(
       encodeFields(type.fields, instance.fields),
-      Arr.isReadonlyArrayNonEmpty(instance.statements)
+      Array.isReadonlyArrayNonEmpty(instance.statements)
         ? Effect.map(statements.put(instance.statements), ({ hash }) => hash)
         : Effect.succeed(null),
       (fields, hash) => ({ ...fields, [STATEMENTS_FIELD]: hash }),
@@ -260,9 +265,9 @@ export const layer = <
   const refinedFrom = (key: string, type: Members) =>
     Effect.map(holders(key), (found) =>
       mostSpecific(
-        Arr.filter(
+        Array.filter(
           found,
-          ({ member }) => member.name !== type.name && Arr.contains(type.ancestors, member.name),
+          ({ member }) => member.name !== type.name && Array.contains(type.ancestors, member.name),
         ),
       ),
     );
@@ -285,8 +290,8 @@ export const layer = <
       const own = yield* leaf.load(key);
       if (Option.isSome(own)) {
         // A locale the instance no longer carries is dropped; the rest are written whole.
-        const dropped = R.map(
-          R.filter(own.value.keyed, (_, tag) => !R.has(keyed, tag)),
+        const dropped = Record.map(
+          Record.filter(own.value.keyed, (_, tag) => !Record.has(keyed, tag)),
           () => null,
         );
         return yield* leaf.update({

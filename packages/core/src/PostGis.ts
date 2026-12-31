@@ -11,7 +11,7 @@ import type { AnyColumn } from "drizzle-orm";
 import { customType } from "drizzle-orm/pg-core";
 import type { ConvertCustomConfig, PgCustomColumnBuilder } from "drizzle-orm/pg-core";
 import type * as Brand from "effect/Brand";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 // ── Values and operands ─────────────────────────────────────────────────
@@ -87,7 +87,7 @@ const operand = (value: SQLWrapper): SQL | SQLWrapper =>
   is(value, Column) ? value : sql`(${value})`;
 
 const float = (value: NumberOperand): SQL | SQLWrapper =>
-  P.isNumber(value) ? sql`${value}::double precision` : operand(value);
+  Predicate.isNumber(value) ? sql`${value}::double precision` : operand(value);
 
 const srid = (value: number): SQL => sql`${value}::integer`;
 
@@ -189,10 +189,14 @@ export const geographyColumn = (
  * export const sydney = stPoint(151.2093, -33.8688, 4326);
  * ```
  */
-export const stPoint = (x: NumberOperand, y: NumberOperand, sridValue?: number): SQL<Geometry> =>
+export const stPoint = (
+  firstNumberOperand: NumberOperand,
+  secondNumberOperand: NumberOperand,
+  sridValue?: number,
+): SQL<Geometry> =>
   sridValue === undefined
-    ? sql<Geometry>`ST_Point(${float(x)}, ${float(y)})`
-    : sql<Geometry>`ST_Point(${float(x)}, ${float(y)}, ${srid(sridValue)})`;
+    ? sql<Geometry>`ST_Point(${float(firstNumberOperand)}, ${float(secondNumberOperand)})`
+    : sql<Geometry>`ST_Point(${float(firstNumberOperand)}, ${float(secondNumberOperand)}, ${srid(sridValue)})`;
 
 /** `ST_MakeEnvelope(xmin, ymin, xmax, ymax[, srid])`: the rectangular polygon a bounding box is. */
 export const stMakeEnvelope = (
@@ -229,7 +233,7 @@ export const stGeogFromText = (wkt: string): SQL<Geography> =>
  * ```
  */
 export const stGeomFromGeoJSON = (json: GeoJsonInput): SQL<Geometry> =>
-  sql<Geometry>`ST_GeomFromGeoJSON(${text(P.isString(json) ? json : encodeJsonText(json))})`;
+  sql<Geometry>`ST_GeomFromGeoJSON(${text(Predicate.isString(json) ? json : encodeJsonText(json))})`;
 
 /** `ST_SetSRID(geometry, srid)`: the same coordinates, labelled with another SRID (no reprojection). */
 export const stSetSRID = (geometry: GeometryOperand, sridValue: number): SQL<Geometry> =>

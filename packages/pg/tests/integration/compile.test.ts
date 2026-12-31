@@ -21,7 +21,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
@@ -180,15 +180,15 @@ const citations: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const authorOf = (id: Option.Option<string>) =>
-  Arr.filter(people, (p) => Option.contains(id, p.id));
+  Array.filter(people, (part) => Option.contains(id, part.id));
 
 /** The works as `Query.run` sees them, with each relationship embedded. */
-const works: ReadonlyArray<Work> = Arr.map(baseWorks, (w) => ({
-  ...w,
-  author: authorOf(w.authorId),
+const works: ReadonlyArray<Work> = Array.map(baseWorks, (baseWork) => ({
+  ...baseWork,
+  author: authorOf(baseWork.authorId),
   get cites(): ReadonlyArray<Work> {
-    return Arr.filter(works, (to) =>
-      Arr.some(citations, ([fromId, toId]) => fromId === w.id && toId === to.id),
+    return Array.filter(works, (to) =>
+      Array.some(citations, ([fromId, toId]) => fromId === baseWork.id && toId === to.id),
     );
   },
 }));
@@ -197,9 +197,9 @@ const works: ReadonlyArray<Work> = Arr.map(baseWorks, (w) => ({
 interface PersonWithWorks extends Person {
   readonly works: ReadonlyArray<Work>;
 }
-const peopleWithWorks: ReadonlyArray<PersonWithWorks> = Arr.map(people, (p) => ({
-  ...p,
-  works: Arr.filter(works, (w) => Option.contains(w.authorId, p.id)),
+const peopleWithWorks: ReadonlyArray<PersonWithWorks> = Array.map(people, (part) => ({
+  ...part,
+  works: Array.filter(works, (writer) => Option.contains(writer.authorId, part.id)),
 }));
 
 const personTarget: Compile.Target = {
@@ -257,165 +257,208 @@ const seed = Effect.fn("compile.seed")(function* () {
     sql`CREATE TEMPORARY TABLE compile_work_cite (from_id text NOT NULL, to_id text NOT NULL)`,
   );
   yield* tx.insert(person).values(
-    Arr.map(people, (p) => ({
-      id: p.id,
-      name: p.name,
-      nickname: Option.getOrNull(p.nickname),
-      city: Option.getOrNull(p.address.city),
-      postcode: Option.getOrNull(p.address.postcode),
+    Array.map(people, (part) => ({
+      id: part.id,
+      name: part.name,
+      nickname: Option.getOrNull(part.nickname),
+      city: Option.getOrNull(part.address.city),
+      postcode: Option.getOrNull(part.address.postcode),
     })),
   );
   yield* tx.insert(work).values(
-    Arr.map(baseWorks, (w) => ({
-      id: w.id,
-      title: w.title,
-      rating: Option.getOrNull(w.rating),
-      authorId: Option.getOrNull(w.authorId),
-      publishedAt: Option.getOrNull(Option.map(w.publishedAt, DateTime.toDateUtc)),
-      uid: w.uid,
-      score: w.score,
-      featured: w.featured,
+    Array.map(baseWorks, (baseWork) => ({
+      id: baseWork.id,
+      title: baseWork.title,
+      rating: Option.getOrNull(baseWork.rating),
+      authorId: Option.getOrNull(baseWork.authorId),
+      publishedAt: Option.getOrNull(Option.map(baseWork.publishedAt, DateTime.toDateUtc)),
+      uid: baseWork.uid,
+      score: baseWork.score,
+      featured: baseWork.featured,
     })),
   );
-  yield* tx
-    .insert(workMeta)
-    .values(
-      Arr.flatMap(baseWorks, (w) =>
-        Arr.fromOption(
-          Option.map(w.meta, (meta) => ({ workId: w.id, note: Option.getOrNull(meta.note) })),
-        ),
+  yield* tx.insert(workMeta).values(
+    Array.flatMap(baseWorks, (baseWork) =>
+      Array.fromOption(
+        Option.map(baseWork.meta, (meta) => ({
+          workId: baseWork.id,
+          note: Option.getOrNull(meta.note),
+        })),
       ),
-    );
-  yield* tx.insert(workCite).values(Arr.map(citations, ([fromId, toId]) => ({ fromId, toId })));
+    ),
+  );
+  yield* tx.insert(workCite).values(Array.map(citations, ([fromId, toId]) => ({ fromId, toId })));
 });
 
 const run = <A, E>(effect: Effect.Effect<A, E, "Database" | "Database/CurrentTransaction">) =>
   inTestTransaction(Effect.andThen(seed(), effect));
 
 const compiled = <A>(query: Query.Query<A>, target: Compile.Target, options: Compile.Options) =>
-  Result.getOrThrowWith(Compile.compile(query, target, { tiebreak: ["id"], ...options }), (e) => e);
+  Result.getOrThrowWith(
+    Compile.compile(query, target, { tiebreak: ["id"], ...options }),
+    (error) => error,
+  );
 
 const selectWorks = Effect.fn("compile.selectWorks")(function* (
   query: Query.Query<Work>,
   options: Compile.Options = {},
 ) {
   const tx = yield* CurrentTransaction;
-  const c = compiled(query, workTarget, options);
+  const compiledResult = compiled(query, workTarget, options);
   const base = tx
     .select({ id: work.id })
     .from(work)
-    .where(Option.getOrUndefined(c.where))
-    .orderBy(...c.orderBy)
-    .offset(c.offset)
+    .where(Option.getOrUndefined(compiledResult.where))
+    .orderBy(...compiledResult.orderBy)
+    .offset(compiledResult.offset)
     .$dynamic();
-  const found = yield* Option.match(c.limit, { onNone: () => base, onSome: (n) => base.limit(n) });
-  return Arr.map(found, (r) => r.id);
+  const found = yield* Option.match(compiledResult.limit, {
+    onNone: () => base,
+    onSome: (count) => base.limit(count),
+  });
+
+  return Array.map(found, (result) => result.id);
 });
 
 const selectPeople = Effect.fn("compile.selectPeople")(function* (
   query: Query.Query<PersonWithWorks>,
 ) {
   const tx = yield* CurrentTransaction;
-  const c = compiled(query, personTarget, {});
+  const compiledResult = compiled(query, personTarget, {});
   const found = yield* tx
     .select({ id: person.id })
     .from(person)
-    .where(Option.getOrUndefined(c.where))
-    .orderBy(...c.orderBy);
-  return Arr.map(found, (r) => r.id);
+    .where(Option.getOrUndefined(compiledResult.where))
+    .orderBy(...compiledResult.orderBy);
+
+  return Array.map(found, (result) => result.id);
 });
 
-const w = Query.fields<Work>();
-const p = Query.fields<PersonWithWorks>();
+const firstFields = Query.fields<Work>();
+const secondFields = Query.fields<PersonWithWorks>();
 
 /** `Query.run`'s rows, closed on `id` as the compiled order is. */
 const expected = <A extends { readonly id: string }>(
   query: Query.Query<A>,
   records: ReadonlyArray<A>,
 ) =>
-  Arr.map(
+  Array.map(
     Query.run(Query.orderBy<A>({ field: "id", direction: "asc" })(query), records),
-    (r) => r.id,
+    (value) => value.id,
   );
 
 const workQueries: ReadonlyArray<Query.Query<Work>> = [
   Query.make<Work>(),
-  pipe(Query.make<Work>(), Query.where(w.eq("rating", 5))),
-  pipe(Query.make<Work>(), Query.where(w.ne("rating", 5))),
-  pipe(Query.make<Work>(), Query.where(Query.not(w.eq("rating", 5)))),
-  pipe(Query.make<Work>(), Query.where(w.gt("rating", 0))),
-  pipe(Query.make<Work>(), Query.where(Query.not(w.lte("rating", 3)))),
-  pipe(Query.make<Work>(), Query.where(w.oneOf("rating", [3, -1]))),
-  pipe(Query.make<Work>(), Query.where(Query.not(w.oneOf("rating", [3, -1])))),
-  pipe(Query.make<Work>(), Query.where(w.oneOf("rating", []))),
-  pipe(Query.make<Work>(), Query.where(w.isSome("authorId"))),
-  pipe(Query.make<Work>(), Query.where(w.isNone("authorId"))),
-  pipe(Query.make<Work>(), Query.where(w.gt("title", "On"))),
-  pipe(Query.make<Work>(), Query.where(w.lt("title", "a"))),
-  pipe(Query.make<Work>(), Query.where(w.contains("title", "Comput"))),
-  pipe(Query.make<Work>(), Query.where(w.startsWith("title", "In"))),
-  pipe(Query.make<Work>(), Query.where(w.endsWith("title", "draft"))),
-  pipe(Query.make<Work>(), Query.where(Query.not(w.contains("title", "o")))),
-  pipe(Query.make<Work>(), Query.where(w.eq("uid", "00000000-0000-4000-8000-000000000002"))),
-  pipe(Query.make<Work>(), Query.where(w.eq("uid", "not-a-uuid"))),
-  pipe(Query.make<Work>(), Query.where(w.ne("uid", "not-a-uuid"))),
-  pipe(Query.make<Work>(), Query.where(w.gte("score", 10n))),
-  pipe(Query.make<Work>(), Query.where(w.eq("featured", true))),
-  pipe(Query.make<Work>(), Query.where(w.lt("publishedAt", instant("1900-01-01T00:00:00Z")))),
+  pipe(Query.make<Work>(), Query.where(firstFields.eq("rating", 5))),
+  pipe(Query.make<Work>(), Query.where(firstFields.ne("rating", 5))),
+  pipe(Query.make<Work>(), Query.where(Query.not(firstFields.eq("rating", 5)))),
+  pipe(Query.make<Work>(), Query.where(firstFields.gt("rating", 0))),
+  pipe(Query.make<Work>(), Query.where(Query.not(firstFields.lte("rating", 3)))),
+  pipe(Query.make<Work>(), Query.where(firstFields.oneOf("rating", [3, -1]))),
+  pipe(Query.make<Work>(), Query.where(Query.not(firstFields.oneOf("rating", [3, -1])))),
+  pipe(Query.make<Work>(), Query.where(firstFields.oneOf("rating", []))),
+  pipe(Query.make<Work>(), Query.where(firstFields.isSome("authorId"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.isNone("authorId"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.gt("title", "On"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.lt("title", "a"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.contains("title", "Comput"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.startsWith("title", "In"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.endsWith("title", "draft"))),
+  pipe(Query.make<Work>(), Query.where(Query.not(firstFields.contains("title", "o")))),
   pipe(
     Query.make<Work>(),
-    Query.where(Query.not(w.gt("publishedAt", instant("1900-01-01T00:00:00Z")))),
+    Query.where(firstFields.eq("uid", "00000000-0000-4000-8000-000000000002")),
   ),
-  pipe(Query.make<Work>(), Query.where(Query.or(w.eq("featured", false), w.isNone("rating")))),
+  pipe(Query.make<Work>(), Query.where(firstFields.eq("uid", "not-a-uuid"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.ne("uid", "not-a-uuid"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.gte("score", 10n))),
+  pipe(Query.make<Work>(), Query.where(firstFields.eq("featured", true))),
   pipe(
     Query.make<Work>(),
-    Query.where(Query.not(Query.and(w.eq("featured", true), w.gt("rating", 4)))),
+    Query.where(firstFields.lt("publishedAt", instant("1900-01-01T00:00:00Z"))),
   ),
-  pipe(Query.make<Work>(), Query.where(Query.not(Query.or(w.eq("rating", 5), w.isNone("rating"))))),
+  pipe(
+    Query.make<Work>(),
+    Query.where(Query.not(firstFields.gt("publishedAt", instant("1900-01-01T00:00:00Z")))),
+  ),
+  pipe(
+    Query.make<Work>(),
+    Query.where(Query.or(firstFields.eq("featured", false), firstFields.isNone("rating"))),
+  ),
+  pipe(
+    Query.make<Work>(),
+    Query.where(
+      Query.not(Query.and(firstFields.eq("featured", true), firstFields.gt("rating", 4))),
+    ),
+  ),
+  pipe(
+    Query.make<Work>(),
+    Query.where(Query.not(Query.or(firstFields.eq("rating", 5), firstFields.isNone("rating")))),
+  ),
   pipe(Query.make<Work>(), Query.where(Query.or<Work>())),
   pipe(Query.make<Work>(), Query.where(Query.not(Query.or<Work>()))),
   pipe(Query.make<Work>(), Query.where(Query.not<Work>(Query.all))),
-  pipe(Query.make<Work>(), Query.where(w.isSome("meta.note"))),
-  pipe(Query.make<Work>(), Query.where(w.isNone("meta.note"))),
-  pipe(Query.make<Work>(), Query.where(w.contains("meta.note", "program"))),
-  pipe(Query.make<Work>(), Query.where(Query.not(w.contains("meta.note", "program")))),
+  pipe(Query.make<Work>(), Query.where(firstFields.isSome("meta.note"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.isNone("meta.note"))),
+  pipe(Query.make<Work>(), Query.where(firstFields.contains("meta.note", "program"))),
+  pipe(Query.make<Work>(), Query.where(Query.not(firstFields.contains("meta.note", "program")))),
   pipe(
     Query.make<Work>(),
-    Query.where(w.exists("author", Query.fields<Person>().eq("name", "alan"))),
+    Query.where(firstFields.exists("author", Query.fields<Person>().eq("name", "alan"))),
   ),
   pipe(
     Query.make<Work>(),
-    Query.where(Query.not(w.exists("author", Query.fields<Person>().eq("name", "alan")))),
+    Query.where(Query.not(firstFields.exists("author", Query.fields<Person>().eq("name", "alan")))),
   ),
   pipe(
     Query.make<Work>(),
-    Query.where(w.exists("author", Query.fields<Person>().isSome("address.postcode"))),
+    Query.where(firstFields.exists("author", Query.fields<Person>().isSome("address.postcode"))),
   ),
-  pipe(Query.make<Work>(), Query.where(w.exists("cites", Query.fields<Work>().eq("id", "w-1")))),
-  pipe(Query.make<Work>(), Query.where(w.exists("cites", Query.all))),
-  pipe(Query.make<Work>(), Query.where(Query.not(w.exists("cites", Query.all)))),
-  pipe(Query.make<Work>(), Query.orderBy(w.desc("rating"))),
-  pipe(Query.make<Work>(), Query.orderBy(w.asc("rating"))),
-  pipe(Query.make<Work>(), Query.orderBy(w.asc("title"))),
-  pipe(Query.make<Work>(), Query.orderBy(w.desc("publishedAt"), w.asc("score"))),
-  pipe(Query.make<Work>(), Query.orderBy(w.asc("meta.note"))),
-  pipe(Query.make<Work>(), Query.orderBy(w.desc("featured"), w.desc("score"))),
-  pipe(Query.make<Work>(), Query.orderBy(w.asc("title")), Query.skip(1), Query.take(2)),
-  pipe(Query.make<Work>(), Query.where(w.gt("rating", 0)), Query.take(1)),
+  pipe(
+    Query.make<Work>(),
+    Query.where(firstFields.exists("cites", Query.fields<Work>().eq("id", "w-1"))),
+  ),
+  pipe(Query.make<Work>(), Query.where(firstFields.exists("cites", Query.all))),
+  pipe(Query.make<Work>(), Query.where(Query.not(firstFields.exists("cites", Query.all)))),
+  pipe(Query.make<Work>(), Query.orderBy(firstFields.desc("rating"))),
+  pipe(Query.make<Work>(), Query.orderBy(firstFields.asc("rating"))),
+  pipe(Query.make<Work>(), Query.orderBy(firstFields.asc("title"))),
+  pipe(
+    Query.make<Work>(),
+    Query.orderBy(firstFields.desc("publishedAt"), firstFields.asc("score")),
+  ),
+  pipe(Query.make<Work>(), Query.orderBy(firstFields.asc("meta.note"))),
+  pipe(Query.make<Work>(), Query.orderBy(firstFields.desc("featured"), firstFields.desc("score"))),
+  pipe(Query.make<Work>(), Query.orderBy(firstFields.asc("title")), Query.skip(1), Query.take(2)),
+  pipe(Query.make<Work>(), Query.where(firstFields.gt("rating", 0)), Query.take(1)),
   pipe(Query.make<Work>(), Query.skip(10)),
 ];
 
 const personQueries: ReadonlyArray<Query.Query<PersonWithWorks>> = [
-  pipe(Query.make<PersonWithWorks>(), Query.where(p.exists("works", w.eq("featured", true)))),
-  pipe(Query.make<PersonWithWorks>(), Query.where(Query.not(p.exists("works", Query.all)))),
   pipe(
     Query.make<PersonWithWorks>(),
-    Query.where(p.exists("works", w.exists("cites", Query.fields<Work>().eq("id", "w-1")))),
+    Query.where(secondFields.exists("works", firstFields.eq("featured", true))),
   ),
-  pipe(Query.make<PersonWithWorks>(), Query.where(p.eq("address.city", "London"))),
-  pipe(Query.make<PersonWithWorks>(), Query.where(Query.not(p.eq("address.city", "London")))),
-  pipe(Query.make<PersonWithWorks>(), Query.orderBy(p.asc("name"))),
-  pipe(Query.make<PersonWithWorks>(), Query.orderBy(p.desc("address.city"))),
+  pipe(
+    Query.make<PersonWithWorks>(),
+    Query.where(Query.not(secondFields.exists("works", Query.all))),
+  ),
+  pipe(
+    Query.make<PersonWithWorks>(),
+    Query.where(
+      secondFields.exists(
+        "works",
+        firstFields.exists("cites", Query.fields<Work>().eq("id", "w-1")),
+      ),
+    ),
+  ),
+  pipe(Query.make<PersonWithWorks>(), Query.where(secondFields.eq("address.city", "London"))),
+  pipe(
+    Query.make<PersonWithWorks>(),
+    Query.where(Query.not(secondFields.eq("address.city", "London"))),
+  ),
+  pipe(Query.make<PersonWithWorks>(), Query.orderBy(secondFields.asc("name"))),
+  pipe(Query.make<PersonWithWorks>(), Query.orderBy(secondFields.desc("address.city"))),
 ];
 
 integrationLayerWith(
@@ -449,22 +492,30 @@ integrationLayerWith(
 
     it.effect("pages by cursor to the rows after each one", () => {
       const sorted = [
-        pipe(Query.make<Work>(), Query.orderBy(w.desc("rating"))),
-        pipe(Query.make<Work>(), Query.orderBy(w.asc("rating"))),
-        pipe(Query.make<Work>(), Query.orderBy(w.asc("meta.note"), w.desc("publishedAt"))),
-        pipe(Query.make<Work>(), Query.where(w.ne("title", "x")), Query.orderBy(w.asc("title"))),
+        pipe(Query.make<Work>(), Query.orderBy(firstFields.desc("rating"))),
+        pipe(Query.make<Work>(), Query.orderBy(firstFields.asc("rating"))),
+        pipe(
+          Query.make<Work>(),
+          Query.orderBy(firstFields.asc("meta.note"), firstFields.desc("publishedAt")),
+        ),
+        pipe(
+          Query.make<Work>(),
+          Query.where(firstFields.ne("title", "x")),
+          Query.orderBy(firstFields.asc("title")),
+        ),
       ];
       return run(
         Effect.forEach(
           sorted,
           (query) => {
-            const all = Query.run(Query.orderBy(w.asc("id"))(query), works);
+            const all = Query.run(Query.orderBy(firstFields.asc("id"))(query), works);
             return Effect.forEach(
               all,
               (record, index) =>
                 Effect.map(
                   selectWorks(query, { after: Compile.cursor(query, record, ["id"]) }),
-                  (ids) => expect(ids).toEqual(Arr.map(all.slice(index + 1), (r) => r.id)),
+                  (ids) =>
+                    expect(ids).toEqual(Array.map(all.slice(index + 1), (result) => result.id)),
                 ),
               { concurrency: 1, discard: true },
             );

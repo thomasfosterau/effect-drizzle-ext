@@ -5,11 +5,11 @@
  */
 import * as Locale from "@thomasfosterau/effect-domain/Locale";
 import type * as Type from "@thomasfosterau/effect-domain/Type";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -20,7 +20,7 @@ export type Row = Readonly<Record<string, unknown>>;
 
 /** Whether a field may be absent, so a `null` column reads back as no key. */
 const isOptional = (schema: Schema.Constraint): boolean =>
-  P.hasProperty(schema, "ast") && SchemaAST.isOptional(schema.ast);
+  Predicate.hasProperty(schema, "ast") && SchemaAST.isOptional(schema.ast);
 
 /**
  * `fields` as one codec. SAFETY: a stored type's fields are plain data
@@ -32,7 +32,7 @@ const codec = (fields: Schema.Struct.Fields): Schema.Codec<Row, Row> =>
 /** `values` encoded by `fields`' schemas, every field present: `null` for an absent one. */
 export const encodeFields = (fields: Schema.Struct.Fields, values: Row): Effect.Effect<Row> =>
   Schema.encodeEffect(codec(fields))(values).pipe(
-    Effect.map((encoded) => ({ ...R.map(fields, () => null), ...encoded })),
+    Effect.map((encoded) => ({ ...Record.map(fields, () => null), ...encoded })),
     Effect.orDie,
   );
 
@@ -41,9 +41,9 @@ export const encodeFields = (fields: Schema.Struct.Fields, values: Row): Effect.
  * optional field is an absent key; columns outside `fields` are ignored.
  */
 export const storedFields = (fields: Schema.Struct.Fields, row: Row): Row =>
-  R.filterMap(fields, (schema, key) => {
+  Record.filterMap(fields, (schema, key) => {
     const value = row[key];
-    return P.isNull(value) && isOptional(schema)
+    return Predicate.isNull(value) && isOptional(schema)
       ? Result.failVoid
       : Result.succeed(value === undefined ? null : value);
   });
@@ -73,18 +73,19 @@ const localeRow = (
 ): Effect.Effect<Row> =>
   Effect.gen(function* () {
     const encoded = yield* encodeFields(
-      R.filter(type.fields, (_, key) => R.has(translations, key)),
+      Record.filter(type.fields, (_, key) => Record.has(translations, key)),
       translations,
     );
     const lineage = yield* Option.match(facet.lineage, {
       onNone: () => Effect.succeed(null),
       onSome: (value) => Effect.orDie(Schema.encodeEffect(LineageJson)(value)),
     });
+
     return {
-      ...R.fromEntries(
-        Arr.map(Locale.translatable(type), (field) => [translationField(field), null]),
+      ...Record.fromEntries(
+        Array.map(Locale.translatable(type), (field) => [translationField(field), null]),
       ),
-      ...R.mapKeys(encoded, translationField),
+      ...Record.mapKeys(encoded, translationField),
       localeBase: facet.base,
       localeRevision: facet.revision,
       localeLineage: lineage,
@@ -112,7 +113,7 @@ export const localeLevel = (
               { base: true, revision: localisation.revision, lineage: Option.none() },
             ),
             facets: Effect.all(
-              R.map(localisation.facets, (facet) =>
+              Record.map(localisation.facets, (facet) =>
                 localeRow(type, facet.fields, {
                   base: false,
                   revision: facet.revision,
@@ -136,34 +137,35 @@ export const localisationOf = (
   type: Type.Any,
   level: Readonly<Record<string, Row>>,
 ): Effect.Effect<Option.Option<Locale.Localisation>, Schema.SchemaError> => {
-  const entries = R.toEntries(level);
+  const entries = Record.toEntries(level);
   return Option.match(
-    Arr.findFirst(entries, ([, row]) => row["localeBase"] === true),
+    Array.findFirst(entries, ([, row]) => row["localeBase"] === true),
     {
       onNone: () => Effect.succeedNone,
       onSome: ([base, baseRow]) =>
         Effect.gen(function* () {
           const translatable = Locale.translatable(type);
           const facets = yield* Effect.forEach(
-            Arr.filter(entries, ([tag]) => tag !== base),
+            Array.filter(entries, ([tag]) => tag !== base),
             Effect.fnUntraced(function* ([tag, row]) {
-              const present = R.filterMap(
-                R.fromEntries(
-                  Arr.map(translatable, (field) => [field, row[translationField(field)]]),
+              const present = Record.filterMap(
+                Record.fromEntries(
+                  Array.map(translatable, (field) => [field, row[translationField(field)]]),
                 ),
-                (value) => (P.isNullish(value) ? Result.failVoid : Result.succeed(value)),
+                (value) => (Predicate.isNullish(value) ? Result.failVoid : Result.succeed(value)),
               );
               const fields = yield* decodeFields(
-                R.filter(type.fields, (_, key) => R.has(present, key)),
+                Record.filter(type.fields, (_, key) => Record.has(present, key)),
                 present,
               );
               const lineage = yield* Option.match(
-                Option.filter(Option.fromNullishOr(row["localeLineage"]), P.isString),
+                Option.filter(Option.fromNullishOr(row["localeLineage"]), Predicate.isString),
                 {
                   onNone: () => Effect.succeedNone,
                   onSome: (json) => Effect.asSome(Schema.decodeEffect(LineageJson)(json)),
                 },
               );
+
               const facet: Locale.Facet = {
                 fields,
                 revision: Number(row["localeRevision"]),
@@ -173,10 +175,11 @@ export const localisationOf = (
             }),
             { concurrency: 1 },
           );
+
           return Option.some({
             base: Locale.Tag.make(base),
             revision: Number(baseRow["localeRevision"]),
-            facets: R.fromEntries(facets),
+            facets: Record.fromEntries(facets),
           });
         }),
     },

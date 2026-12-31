@@ -7,12 +7,12 @@
  * @module Errors
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
@@ -72,7 +72,7 @@ const MAX_ERROR_DEPTH = 12;
  * `Record<K, V>` utility type is shadowed; this alias is what the walk's
  * signatures use in its place.
  */
-type ErrorNode = R.ReadonlyRecord<string, unknown>;
+type ErrorNode = Record.ReadonlyRecord<string, unknown>;
 
 // ── The facts a Postgres error carries ─────────────────────────────
 
@@ -104,7 +104,7 @@ export interface PgErrorFacts {
 /** Reads a string-valued property off an error node as an `Option`. */
 const readString = (node: ErrorNode, key: string): Option.Option<string> => {
   const value = node[key];
-  return P.isString(value) ? Option.some(value) : Option.none();
+  return Predicate.isString(value) ? Option.some(value) : Option.none();
 };
 
 /**
@@ -134,7 +134,7 @@ const pgErrorFactsOf = (node: ErrorNode): Option.Option<PgErrorFacts> =>
 
 /** True when `error` is a fresh object worth descending into (within depth, not yet visited). */
 const isSearchable = (error: unknown, depth: number, seen: WeakSet<object>): error is ErrorNode =>
-  P.isObjectOrArray(error) && depth < MAX_ERROR_DEPTH && !seen.has(error);
+  Predicate.isObjectOrArray(error) && depth < MAX_ERROR_DEPTH && !seen.has(error);
 
 /**
  * The child error nodes reachable from a node: its `.cause` (read explicitly,
@@ -144,7 +144,7 @@ const isSearchable = (error: unknown, depth: number, seen: WeakSet<object>): err
  */
 const childErrorNodes = (node: ErrorNode): unknown[] => [
   node["cause"],
-  ...Arr.flatMap(R.values(node), (value) => (Arr.isArray(value) ? value : [value])),
+  ...Array.flatMap(Record.values(node), (value) => (Array.isArray(value) ? value : [value])),
 ];
 
 /**
@@ -172,7 +172,7 @@ const searchErrorGraph = <A>(
   if (!isSearchable(cause, depth, seen)) return Option.none();
   seen.add(cause);
   return Option.orElse(match(cause), () =>
-    Arr.findFirst(childErrorNodes(cause), (child) =>
+    Array.findFirst(childErrorNodes(cause), (child) =>
       searchErrorGraph(child, match, depth + 1, seen),
     ),
   );
@@ -289,7 +289,7 @@ const makeUniqueViolation = (facts: PgErrorFacts, cause: unknown): UniqueViolati
  * the SQLSTATE is the key the whole module dispatches on, and a lookup that
  * misses is exactly the `Option.none()` an unclassified code should produce.
  */
-const CONSTRAINT_VIOLATION_BY_CODE: R.ReadonlyRecord<
+const CONSTRAINT_VIOLATION_BY_CODE: Record.ReadonlyRecord<
   string,
   (facts: PgErrorFacts, cause: unknown) => ConstraintViolation
 > = {
@@ -310,7 +310,7 @@ const CONSTRAINT_VIOLATION_BY_CODE: R.ReadonlyRecord<
 };
 
 /** SQLSTATE → retryable-transaction-failure constructor; a table, as above. */
-const TRANSACTION_FAILURE_BY_CODE: R.ReadonlyRecord<
+const TRANSACTION_FAILURE_BY_CODE: Record.ReadonlyRecord<
   string,
   (cause: unknown) => SerializationFailure | DeadlockDetected
 > = {
@@ -323,14 +323,14 @@ const makeConstraintViolation = (
   facts: PgErrorFacts,
   cause: unknown,
 ): Option.Option<ConstraintViolation> =>
-  Option.map(R.get(CONSTRAINT_VIOLATION_BY_CODE, facts.code), (make) => make(facts, cause));
+  Option.map(Record.get(CONSTRAINT_VIOLATION_BY_CODE, facts.code), (make) => make(facts, cause));
 
 /** The retryable-transaction classification for these facts, if the SQLSTATE is one of the two. */
 const makeTransactionFailure = (
   facts: PgErrorFacts,
   cause: unknown,
 ): Option.Option<SerializationFailure | DeadlockDetected> =>
-  Option.map(R.get(TRANSACTION_FAILURE_BY_CODE, facts.code), (make) => make(cause));
+  Option.map(Record.get(TRANSACTION_FAILURE_BY_CODE, facts.code), (make) => make(cause));
 
 /** The five constraint-family classes, for the already-classified guard. */
 const CONSTRAINT_VIOLATION_CLASSES = [
@@ -341,12 +341,12 @@ const CONSTRAINT_VIOLATION_CLASSES = [
   ExclusionViolation,
 ] as const;
 
-/** True when `u` is already one of the five {@link ConstraintViolation} classes. */
-const isConstraintViolationInstance = (u: unknown): u is ConstraintViolation =>
-  Arr.some(CONSTRAINT_VIOLATION_CLASSES, (Class) => Schema.is(Class)(u));
+/** True when `input` is already one of the five {@link ConstraintViolation} classes. */
+const isConstraintViolationInstance = (input: unknown): input is ConstraintViolation =>
+  Array.some(CONSTRAINT_VIOLATION_CLASSES, (Class) => Schema.is(Class)(input));
 
 /**
- * True when `u` is already one of the seven classified errors — an instance
+ * True when `input` is already one of the seven classified errors — an instance
  * of {@link UniqueViolation} … {@link DeadlockDetected}, not merely a value
  * that would classify into one.
  *
@@ -354,10 +354,10 @@ const isConstraintViolationInstance = (u: unknown): u is ConstraintViolation =>
  * (a query classified by the pg binding, then caught by
  * {@link catchUniqueViolation}) never wraps one classification in another.
  */
-export const isClassifiedError = (u: unknown): u is ClassifiedError =>
-  isConstraintViolationInstance(u) ||
-  Schema.is(SerializationFailure)(u) ||
-  Schema.is(DeadlockDetected)(u);
+export const isClassifiedError = (input: unknown): input is ClassifiedError =>
+  isConstraintViolationInstance(input) ||
+  Schema.is(SerializationFailure)(input) ||
+  Schema.is(DeadlockDetected)(input);
 
 /**
  * Classifies any value into one of the seven tagged errors, by finding the
@@ -489,12 +489,12 @@ export const classifyErrors = <A, E, R>(
  * Data-last only: `self.pipe(catchConstraintViolation(handler))`.
  */
 export const catchConstraintViolation =
-  <A2, E2, R2>(f: (violation: ConstraintViolation) => Effect.Effect<A2, E2, R2>) =>
+  <A2, E2, R2>(transform: (violation: ConstraintViolation) => Effect.Effect<A2, E2, R2>) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A | A2, E | E2, R | R2> =>
     Effect.catch(self, (error: E) =>
       Option.match(constraintViolationOf(error), {
         onNone: (): Effect.Effect<A2, E | E2, R2> => Effect.fail(error),
-        onSome: f,
+        onSome: transform,
       }),
     );
 
@@ -507,12 +507,12 @@ export const catchConstraintViolation =
  * Data-last only: `self.pipe(catchUniqueViolation(handler))`.
  */
 export const catchUniqueViolation =
-  <A2, E2, R2>(f: (violation: UniqueViolation) => Effect.Effect<A2, E2, R2>) =>
+  <A2, E2, R2>(transform: (violation: UniqueViolation) => Effect.Effect<A2, E2, R2>) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A | A2, E | E2, R | R2> =>
     Effect.catch(self, (error: E) =>
       Option.match(uniqueViolationOf(error), {
         onNone: (): Effect.Effect<A2, E | E2, R2> => Effect.fail(error),
-        onSome: f,
+        onSome: transform,
       }),
     );
 

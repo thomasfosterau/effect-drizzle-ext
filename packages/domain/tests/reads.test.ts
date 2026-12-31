@@ -14,14 +14,14 @@ import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import { type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { pipe } from "effect/Function";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
@@ -67,7 +67,7 @@ const fakeHandle = (
         Object.assign(
           Effect.suspend(() => {
             recorded.push({
-              columns: R.keys(fields),
+              columns: Record.keys(fields),
               query: dialect.sqlToQuery(sql`select 1 from ${source} where ${where ?? sql`true`}`),
             });
             return Option.match(failure, {
@@ -132,7 +132,7 @@ describe("Reads.layer", () => {
           Reads.layer(reads.Works, optionsWith([work("w-1", "Engines", 5)], recorded)),
         ),
       );
-      expect(Arr.map(rows, (row) => [row.id, row.shouted])).toEqual([["w-1", "ENGINES"]]);
+      expect(Array.map(rows, (row) => [row.id, row.shouted])).toEqual([["w-1", "ENGINES"]]);
       expect(recorded[0]?.columns).not.toContain("__part0");
       expect(recorded[0]?.query.sql).toContain('"rows"."rating" >=');
     }),
@@ -190,7 +190,7 @@ describe("Reads.layer", () => {
       const { sql: text, params } = recorded[0]?.query ?? { sql: "", params: [] };
       expect(params).toEqual(keys);
       expect(text.match(/#>> array\[\$\d+\]::text\[\]/g)).toEqual(
-        Arr.map(keys, (_, index) => `#>> array[$${index + 1}]::text[]`),
+        Array.map(keys, (_, index) => `#>> array[$${index + 1}]::text[]`),
       );
     }),
   );
@@ -211,9 +211,9 @@ describe("Reads.layer", () => {
         Effect.provide(Reads.layer(reads.Works, optionsWith(raw, recorded))),
       );
       // `rating >= 3` is a SQL column; `shouted` is evaluated per row.
-      expect(Arr.map(rows, (row) => row.id)).toEqual(["w-2"]);
+      expect(Array.map(rows, (row) => row.id)).toEqual(["w-2"]);
       expect(recorded[0]?.columns).toContain("__part0");
-      expect(Arr.some(rows, (row) => P.hasProperty(row, "__part0"))).toBe(false);
+      expect(Array.some(rows, (row) => Predicate.hasProperty(row, "__part0"))).toBe(false);
     }),
   );
 
@@ -233,7 +233,7 @@ describe("Reads.layer", () => {
           ),
         ),
       );
-      expect(Arr.map(rows, (row) => [row.id, row.minutes])).toEqual([["a-2", 5]]);
+      expect(Array.map(rows, (row) => [row.id, row.minutes])).toEqual([["a-2", 5]]);
       expect(recorded[0]?.columns).toContain("__part0");
     }),
   );
@@ -257,10 +257,10 @@ describe("Reads.layer", () => {
           ),
         ),
       );
-      expect(Arr.map(rows, (row) => row.locale)).toEqual([Option.some("de-CH"), Option.none()]);
+      expect(Array.map(rows, (row) => row.locale)).toEqual([Option.some("de-CH"), Option.none()]);
       const { sql: text, params } = recorded[0]?.query ?? { sql: "", params: [] };
       expect(text).toContain("left join lateral");
-      expect(Arr.filter(params, P.isString)).toEqual(
+      expect(Array.filter(params, Predicate.isString)).toEqual(
         expect.arrayContaining(["de-ch-1996", "de-ch", "de", "fr"]),
       );
       expect(params.indexOf("de-ch")).toBeLessThan(params.indexOf("fr"));
@@ -305,7 +305,7 @@ describe("OntologyTree.spec", () => {
         members: readPartition.members(ReadNotice),
       }).Notice;
       expect(notice?.keyed?.name).toBe(OntologyTree.LOCALE_KEY);
-      expect(R.keys(notice?.keyed?.columns ?? {})).toEqual([
+      expect(Record.keys(notice?.keyed?.columns ?? {})).toEqual([
         "headlineInLocale",
         "localeBase",
         "localeRevision",

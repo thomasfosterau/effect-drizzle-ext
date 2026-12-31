@@ -61,8 +61,8 @@ import {
   type SpatialKindOf,
   type SpatialOperand,
 } from "../src/PostGis.ts";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 
 const dialect = new PgDialect();
 const render = (value: SQLWrapper) => dialect.sqlToQuery(value.getSQL());
@@ -80,8 +80,8 @@ const place = pgTable("place", {
 
 describe("columns", () => {
   it("emit the typmod each option set names", () => {
-    const types = R.fromEntries(
-      Arr.map(getTableConfig(place).columns, (column) => [column.name, column.getSQLType()]),
+    const types = Record.fromEntries(
+      Array.map(getTableConfig(place).columns, (column) => [column.name, column.getSQLType()]),
     );
     expect(types).toMatchObject({
       area: "geometry(MultiPolygon,4326)",
@@ -93,7 +93,7 @@ describe("columns", () => {
       projected: geometryColumn("projected", { srid: 3857 }),
       track: geographyColumn("track", { type: "LineStringZ" }),
     });
-    expect(Arr.map(getTableConfig(more).columns, (column) => column.getSQLType())).toEqual([
+    expect(Array.map(getTableConfig(more).columns, (column) => column.getSQLType())).toEqual([
       "geometry(Geometry,3857)",
       "geography(LineStringZ)",
     ]);
@@ -177,8 +177,8 @@ describe("predicates", () => {
       [stEquals(place.area, place.outline), "ST_Equals"],
       [stDisjoint(place.area, place.outline), "ST_Disjoint"],
     ];
-    expect(Arr.map(cases, ([expression]) => render(expression).sql.split("(")[0])).toEqual(
-      Arr.map(cases, ([, fn]) => fn),
+    expect(Array.map(cases, ([expression]) => render(expression).sql.split("(")[0])).toEqual(
+      Array.map(cases, ([, fn]) => fn),
     );
     expect(render(stContains(place.area, place.pin)).sql).toBe(
       'ST_Contains("place"."area", "place"."pin")',

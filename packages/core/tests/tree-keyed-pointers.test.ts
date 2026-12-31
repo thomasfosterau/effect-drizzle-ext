@@ -9,9 +9,9 @@ import {
   type PgTable,
   type PgView,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type { ColumnBuilders } from "../src/Derive.ts";
@@ -19,8 +19,8 @@ import { dbColumn, defineTree } from "../src/Annotation.ts";
 import { makeTreeTables, makeTreeViews } from "../src/VersionedChain.ts";
 
 const builders = {
-  text: (c: string) => text(c),
-  integer: (c: string) => integer(c),
+  text: (character: string) => text(character),
+  integer: (character: string) => integer(character),
 } satisfies ColumnBuilders<"text" | "integer">;
 
 const textColumn = <const C extends string>(column: C) =>
@@ -46,8 +46,9 @@ const views = makeTreeViews(tree, tables, {
   pointers: { live: ["article", "note"] },
 });
 
-const columnNamesOf = (table: PgTable) => Arr.map(getTableConfig(table).columns, (c) => c.name);
-const keysOf = (view: PgView) => R.keys(getViewConfig(view).selectedFields);
+const columnNamesOf = (table: PgTable) =>
+  Array.map(getTableConfig(table).columns, (column) => column.name);
+const keysOf = (view: PgView) => Record.keys(getViewConfig(view).selectedFields);
 const sqlOf = (view: PgView) => {
   const { query } = getViewConfig(view);
   return query === undefined ? "" : dialect.sqlToQuery(query).sql;
@@ -56,10 +57,10 @@ const sqlOf = (view: PgView) => {
 describe("defineTree: keyed levels", () => {
   it("records a leaf's keyed level, its columns out of the leaf's own", () => {
     const article = tree.level("article");
-    expect(Option.map(article.keyed, (keyed) => [keyed.name, R.keys(keyed.columns)])).toEqual(
+    expect(Option.map(article.keyed, (keyed) => [keyed.name, Record.keys(keyed.columns)])).toEqual(
       Option.some(["locale", ["title", "body"]]),
     );
-    expect(R.keys(article.leafColumns)).toEqual(["wordCount"]);
+    expect(Record.keys(article.leafColumns)).toEqual(["wordCount"]);
     expect(Option.isNone(tree.level("note").keyed)).toBe(true);
   });
 
@@ -98,11 +99,15 @@ describe("makeTreeTables: keyed and pointer tables", () => {
     expect(columnNamesOf(keyed)).toEqual(["id", "version", "locale", "title", "body"]);
     const config = getTableConfig(keyed);
     expect(config.primaryKeys[0]?.getName()).toBe("article_locale_pkey");
-    expect(config.primaryKeys[0]?.columns.map((c) => c.name)).toEqual(["id", "version", "locale"]);
+    expect(config.primaryKeys[0]?.columns.map((column) => column.name)).toEqual([
+      "id",
+      "version",
+      "locale",
+    ]);
     expect(config.foreignKeys.map((fk) => [fk.getName(), fk.onDelete])).toEqual([
       ["article_locale_article_version_fk", "cascade"],
     ]);
-    expect(R.keys(tables.keyed)).toEqual(["article"]);
+    expect(Record.keys(tables.keyed)).toEqual(["article"]);
     type Keyed = typeof tables.keyed.article.$inferSelect;
     expectTypeOf<Keyed["locale"]>().toEqualTypeOf<string>();
     expectTypeOf<Keyed["title"]>().toBeNullable();
@@ -114,7 +119,7 @@ describe("makeTreeTables: keyed and pointer tables", () => {
     expect(columnNamesOf(log)).toEqual(["seq", "id", "version", "at", "actor", "recorded_at"]);
     const config = getTableConfig(log);
     expect(config.foreignKeys.map((fk) => fk.getName())).toContain("live_pointer_node_version_fk");
-    expect(config.indexes.map((i) => i.config.name)).toEqual(["live_pointer_id_seq_idx"]);
+    expect(config.indexes.map((index) => index.config.name)).toEqual(["live_pointer_id_seq_idx"]);
     type Fact = typeof tables.pointers.live.$inferSelect;
     expectTypeOf<Fact["version"]>().toBeNullable();
     expectTypeOf<Fact["at"]>().toEqualTypeOf<Date>();
@@ -151,7 +156,7 @@ describe("makeTreeViews: keyed views", () => {
 
   it("keeps the shared leaf view to one row per node", () => {
     expect(sqlOf(views.leaves.article)).not.toContain("article_locale");
-    expect(R.keys(views.keyed)).toEqual(["article"]);
+    expect(Record.keys(views.keyed)).toEqual(["article"]);
   });
 });
 
@@ -192,6 +197,6 @@ describe("makeTreeViews: pointer views", () => {
     expect(getViewConfig(view).name).toBe("article_locale_live_view");
     expect(keysOf(view)).toContain("locale");
     expect(keysOf(view).at(-1)).toBe("liveAt");
-    expect(R.keys(views.pointers.live.keyed)).toEqual(["article"]);
+    expect(Record.keys(views.pointers.live.keyed)).toEqual(["article"]);
   });
 });

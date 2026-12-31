@@ -97,6 +97,7 @@ export const layer = <const Key extends string>(
     Transaction,
     Effect.gen(function* () {
       const context = yield* Effect.context<Key>();
+
       return Transaction.of({
         atomically: (work) =>
           database

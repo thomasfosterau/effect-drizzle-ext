@@ -94,7 +94,8 @@ const idsWhere = Effect.fn("idsWhere")(function* (predicate: Predicate.Predicate
     .from(item)
     .where(Option.getOrUndefined(Where.render(predicate, columns)))
     .orderBy(asc(columns.id));
-  return found.map((r) => r.id);
+
+  return found.map((result) => result.id);
 });
 
 const inMemory = (predicate: Predicate.Predicate<SQLWrapper>) =>
@@ -158,7 +159,8 @@ integrationLayerWith(
         .from(item)
         .where(matches)
         .orderBy(desc(score), asc(columns.id));
-      return found.map((r) => r.id);
+
+      return found.map((result) => result.id);
     });
 
     it.effect("stores each row's configuration from its language", () =>
@@ -169,7 +171,7 @@ integrationLayerWith(
             .select({ id: columns.id, config: Search.configName(columns.config) })
             .from(item)
             .orderBy(asc(columns.id));
-          expect(found.map((r) => r.config)).toEqual([
+          expect(found.map((result) => result.config)).toEqual([
             "english",
             "english",
             "french",

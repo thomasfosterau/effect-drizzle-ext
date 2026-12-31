@@ -11,32 +11,36 @@ import {
   type PgTable,
   unique,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type { ColumnBuilders } from "../src/Derive.ts";
 import { makeTreeTables } from "../src/VersionedChain.ts";
 import { bfoTree, flatTree, frbrTree } from "./fixtures/trees.ts";
 
 const builders = {
-  text: (c: string) => text(c),
-  integer: (c: string) => integer(c),
+  text: (character: string) => text(character),
+  integer: (character: string) => integer(character),
 } satisfies ColumnBuilders<"text" | "integer">;
 
 const schema = pgSchema("ontology");
 const dialect = new PgDialect();
 
 const checksOf = (table: PgTable) =>
-  Arr.map(getTableConfig(table).checks, (c) => [c.name, dialect.sqlToQuery(c.value)] as const);
+  Array.map(
+    getTableConfig(table).checks,
+    (check) => [check.name, dialect.sqlToQuery(check.value)] as const,
+  );
 const fkNamesOf = (table: PgTable) =>
-  Arr.map(getTableConfig(table).foreignKeys, (fk) => fk.getName());
-const columnNamesOf = (table: PgTable) => Arr.map(getTableConfig(table).columns, (c) => c.name);
+  Array.map(getTableConfig(table).foreignKeys, (fk) => fk.getName());
+const columnNamesOf = (table: PgTable) =>
+  Array.map(getTableConfig(table).columns, (column) => column.name);
 
 /** Every level's version columns and stable FK names, in declaration order. */
 const derivedDdlOf = (tree: typeof frbrTree) => {
   const { levels } = makeTreeTables(tree, { schema, builders });
-  return Arr.map(tree.names, (name) => [
+  return Array.map(tree.names, (name) => [
     columnNamesOf(levels[name].version),
     fkNamesOf(levels[name].stable),
   ]);
@@ -55,9 +59,12 @@ describe("makeTreeTables: the root", () => {
   it("derives the identity table with its injected columns and UNIQUE (id, type)", () => {
     expect(getTableName(root.identity)).toBe("node");
     expect(columnNamesOf(root.identity)).toEqual(["id", "type", "slug"]);
-    expect(Arr.map(getTableConfig(root.identity).uniqueConstraints, (u) => u.name)).toEqual([
-      "node_id_type_unique",
-    ]);
+    expect(
+      Array.map(
+        getTableConfig(root.identity).uniqueConstraints,
+        (uniqueConstraint) => uniqueConstraint.name,
+      ),
+    ).toEqual(["node_id_type_unique"]);
   });
 
   it("derives the version table: (id, version) key, the action CHECK, timestamp and actor", () => {
@@ -100,9 +107,12 @@ describe("makeTreeTables: the levels", () => {
 
   it("arcs the discriminator up every level, the CHECK narrowing to the subtree's leaves", () => {
     const stable = tables.levels.material_entity.stable;
-    expect(Arr.map(getTableConfig(stable).uniqueConstraints, (u) => u.name)).toEqual([
-      "material_entity_id_type_unique",
-    ]);
+    expect(
+      Array.map(
+        getTableConfig(stable).uniqueConstraints,
+        (uniqueConstraint) => uniqueConstraint.name,
+      ),
+    ).toEqual(["material_entity_id_type_unique"]);
     expect(fkNamesOf(stable)).toContain("material_entity_id_type_fk");
     expect(checksOf(stable)).toEqual([
       [
@@ -135,7 +145,7 @@ describe("makeTreeTables: the levels", () => {
   });
 
   it("carries no action column below the root", () => {
-    Arr.forEach(bfoTree.names, (name) => {
+    Array.forEach(bfoTree.names, (name) => {
       expect(columnNamesOf(tables.levels[name].version)).not.toContain("action");
     });
   });
@@ -185,7 +195,7 @@ describe("makeTreeTables: fact-scoped levels, resource leaves and hooks", () => 
         book: {
           columns: { publisherId: uuid("publisher_id") },
           extraConstraints: (table: Record<string, ExtraConfigColumn>) =>
-            Arr.map(Arr.filter([table.publisherId], P.isNotUndefined), (column) =>
+            Array.map(Array.filter([table.publisherId], Predicate.isNotUndefined), (column) =>
               index("book_version_publisher_idx").on(column),
             ),
         },
@@ -193,23 +203,23 @@ describe("makeTreeTables: fact-scoped levels, resource leaves and hooks", () => 
       },
     });
     expect(columnNamesOf(levels.book.version)).toEqual(["id", "version", "pages", "publisher_id"]);
-    expect(Arr.map(getTableConfig(levels.book.version).indexes, (i) => i.config.name)).toEqual([
-      "book_version_publisher_idx",
-    ]);
+    expect(
+      Array.map(getTableConfig(levels.book.version).indexes, (item) => item.config.name),
+    ).toEqual(["book_version_publisher_idx"]);
     expectTypeOf<
       NonNullable<typeof levels.book.version.$inferSelect.publisherId>
     >().toEqualTypeOf<string>();
-    const arc = Arr.findFirst(
+    const arc = Array.findFirst(
       getTableConfig(levels.agent.stable).foreignKeys,
       (fk) => fk.getName() === "agent_id_type_fk",
     );
     expect(Option.map(arc, (fk) => fk.onUpdate)).toStrictEqual(Option.some("cascade"));
-    const below = Arr.findFirst(
+    const below = Array.findFirst(
       getTableConfig(levels.person.stable).foreignKeys,
       (fk) => fk.getName() === "person_id_type_fk",
     );
     expect(Option.map(below, (fk) => fk.onUpdate)).toStrictEqual(Option.some("cascade"));
-    const elsewhere = Arr.findFirst(
+    const elsewhere = Array.findFirst(
       getTableConfig(levels.book.stable).foreignKeys,
       (fk) => fk.getName() === "book_id_type_fk",
     );
@@ -278,7 +288,9 @@ describe("makeTreeTables: a column key two sources share", () => {
 });
 
 const uniqueNamesOf = (table: PgTable) =>
-  Arr.map(getTableConfig(table).uniqueConstraints, (u) => u.getName());
+  Array.map(getTableConfig(table).uniqueConstraints, (uniqueConstraint) =>
+    uniqueConstraint.getName(),
+  );
 
 /** A stable table's DDL: its columns, unique constraints, FK names and CHECKs. */
 const stableDdlOf = (table: PgTable) => [
@@ -295,7 +307,7 @@ describe("makeTreeTables: stable-table columns and constraints", () => {
     root: {
       identityColumns: { slug: text("slug") },
       identityConstraints: (table: Record<string, ExtraConfigColumn>) =>
-        Arr.map(Arr.filter([table.slug], P.isNotUndefined), (column) =>
+        Array.map(Array.filter([table.slug], Predicate.isNotUndefined), (column) =>
           unique("node_slug_unique").on(column),
         ),
     },
@@ -303,7 +315,7 @@ describe("makeTreeTables: stable-table columns and constraints", () => {
       person: {
         stableColumns: { wikidataId: text("wikidata_id") },
         stableConstraints: (table: Record<string, ExtraConfigColumn>) =>
-          Arr.map(Arr.filter([table.wikidataId], P.isNotUndefined), (column) =>
+          Array.map(Array.filter([table.wikidataId], Predicate.isNotUndefined), (column) =>
             unique("person_wikidata_id_unique").on(column),
           ),
       },
@@ -317,11 +329,11 @@ describe("makeTreeTables: stable-table columns and constraints", () => {
       "person_id_type_unique",
       "person_wikidata_id_unique",
     ]);
-    expect(Arr.map(stable.foreignKeys, (fk) => fk.getName())).toEqual([
+    expect(Array.map(stable.foreignKeys, (fk) => fk.getName())).toEqual([
       "person_id_agent_id_fk",
       "person_id_type_fk",
     ]);
-    expect(Arr.map(stable.checks, (c) => c.name)).toEqual(["person_type_valid"]);
+    expect(Array.map(stable.checks, (check) => check.name)).toEqual(["person_type_valid"]);
     // The version table is untouched.
     expect(columnNamesOf(tables.levels.person.version)).toEqual(["id", "version", "born"]);
   });
@@ -335,7 +347,7 @@ describe("makeTreeTables: stable-table columns and constraints", () => {
 
   it("leaves every other level's stable table as it was", () => {
     const plain = makeTreeTables(frbrTree, { schema, builders });
-    Arr.forEach(frbrTree.names, (name) => {
+    Array.forEach(frbrTree.names, (name) => {
       if (name === "person") return;
       expect(stableDdlOf(tables.levels[name].stable)).toEqual(
         stableDdlOf(plain.levels[name].stable),

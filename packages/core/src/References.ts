@@ -11,7 +11,7 @@ import { getColumns, getTableName, is } from "drizzle-orm";
 import { PgColumn, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { DerivationError } from "./Derive.ts";
 import type { DbColumnReference } from "./Annotation.ts";
 
@@ -71,7 +71,7 @@ export const makeReferenceRegistry = (): ReferenceRegistry => {
         });
       }
       return Option.getOrElse(
-        Option.filter(R.get(getColumns(table.value), reference.column), isPgColumn),
+        Option.filter(Record.get(getColumns(table.value), reference.column), isPgColumn),
         () => {
           throw new DerivationError({
             message: `table '${reference.table}' has no column '${reference.column}'`,

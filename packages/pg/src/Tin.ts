@@ -9,10 +9,10 @@
 import type { AnyColumn, SQL, SQLWrapper } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { index, type IndexBuilder, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 
 // ── Operands ────────────────────────────────────────────────────────────
 
@@ -76,7 +76,7 @@ export const matchesAny = (
   column: TextOperand,
   queries: ReadonlyArray<QueryOperand>,
 ): SQL<boolean> =>
-  sql<boolean>`${column} ==> ANY (ARRAY[${sql.join(Arr.map(queries, text), sql`, `)}]::text[])`;
+  sql<boolean>`${column} ==> ANY (ARRAY[${sql.join(Array.map(queries, text), sql`, `)}]::text[])`;
 
 // ── Scoring ─────────────────────────────────────────────────────────────
 
@@ -119,7 +119,7 @@ const namedArgument = <A>(
   value: Option.Option<A>,
   render: (value: A) => SQL,
 ): ReadonlyArray<SQL> =>
-  Arr.fromOption(Option.map(value, (present) => sql`, ${sql.raw(name)} => ${render(present)}`));
+  Array.fromOption(Option.map(value, (present) => sql`, ${sql.raw(name)} => ${render(present)}`));
 
 const real = (value: number): SQL => sql`${value}::real`;
 
@@ -130,7 +130,7 @@ const bm25Arguments = (options?: Bm25Options): ReadonlyArray<SQL> => [
 
 const textArray = (values: ReadonlyArray<string>): SQL =>
   sql`ARRAY[${sql.join(
-    Arr.map(values, (value) => sql`${value}::text`),
+    Array.map(values, (value) => sql`${value}::text`),
     sql`, `,
   )}]::text[]`;
 
@@ -280,7 +280,7 @@ export const highlightAnsi = (column: TextOperand, options?: HighlightAnsiOption
  * ```
  */
 export const phrase = (input: string): Option.Option<string> =>
-  Str.isEmpty(Str.trim(input))
+  String.isEmpty(String.trim(input))
     ? Option.none()
     : Option.some(`"${input.replaceAll(/["\\_[\]]/gu, (character) => `\\${character}`)}"`);
 
@@ -364,33 +364,39 @@ const word = (value: string): string =>
  * ```
  */
 export const tinIndexParameters = (options: TinIndexOptions): Record<string, string> =>
-  R.getSomes({
-    k1: Option.map(Option.fromUndefinedOr(options.k1), String),
-    b: Option.map(Option.fromUndefinedOr(options.b), String),
+  Record.getSomes({
+    k1: Option.map(Option.fromUndefinedOr(options.k1), globalThis.String),
+    b: Option.map(Option.fromUndefinedOr(options.b), globalThis.String),
     score_stop_words: Option.map(Option.fromUndefinedOr(options.scoreStopWords), (words) =>
-      word(Arr.join(words, ",")),
+      word(Array.join(words, ",")),
     ),
     tokenizer: Option.map(Option.fromUndefinedOr(options.tokenizer), word),
     case_folding: Option.map(Option.fromUndefinedOr(options.caseFolding), word),
     accent_folding: Option.map(Option.fromUndefinedOr(options.accentFolding), word),
     stemmer: Option.map(Option.fromUndefinedOr(options.stemmer), word),
     long_tokens: Option.map(Option.fromUndefinedOr(options.longTokens), word),
-    max_token_bytes: Option.map(Option.fromUndefinedOr(options.maxTokenBytes), String),
+    max_token_bytes: Option.map(Option.fromUndefinedOr(options.maxTokenBytes), globalThis.String),
     graphemes: Option.map(Option.fromUndefinedOr(options.graphemes), word),
     position_gaps: Option.map(Option.fromUndefinedOr(options.positionGaps), word),
-    initial_segment_count: Option.map(Option.fromUndefinedOr(options.initialSegmentCount), String),
-    target_segment_count: Option.map(Option.fromUndefinedOr(options.targetSegmentCount), String),
+    initial_segment_count: Option.map(
+      Option.fromUndefinedOr(options.initialSegmentCount),
+      globalThis.String,
+    ),
+    target_segment_count: Option.map(
+      Option.fromUndefinedOr(options.targetSegmentCount),
+      globalThis.String,
+    ),
     max_mutable_segment_size: Option.map(
       Option.fromUndefinedOr(options.maxMutableSegmentSize),
-      String,
+      globalThis.String,
     ),
     max_merged_segment_size: Option.map(
       Option.fromUndefinedOr(options.maxMergedSegmentSize),
-      String,
+      globalThis.String,
     ),
     dead_percent_threshold: Option.map(
       Option.fromUndefinedOr(options.deadPercentThreshold),
-      String,
+      globalThis.String,
     ),
   });
 
@@ -424,5 +430,5 @@ export const tinIndex = (
 ): IndexBuilder => {
   const builder = index(name).using("tin", column);
   const parameters = tinIndexParameters(options ?? {});
-  return R.isEmptyRecord(parameters) ? builder : builder.with(parameters);
+  return Record.isEmptyRecord(parameters) ? builder : builder.with(parameters);
 };

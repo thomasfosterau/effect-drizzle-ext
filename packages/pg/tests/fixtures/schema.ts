@@ -31,10 +31,10 @@ import {
   uuid,
   type ExtraConfigColumn,
 } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { outboxColumns, outboxConstraints } from "../../src/Outbox.ts";
 
@@ -45,7 +45,7 @@ class MissingFixtureKey extends Schema.TaggedError<MissingFixtureKey>()("Missing
 
 /** A key the fixture itself declares, so absence means the fixture is wrong. */
 const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
-  Option.getOrElse(R.get(record, key), () => {
+  Option.getOrElse(Record.get(record, key), () => {
     throw new MissingFixtureKey({ key });
   });
 
@@ -204,7 +204,7 @@ export const ontologyTables = makeTreeTables(ontologyTree, {
     person: {
       stableColumns: { wikidataId: text("wikidata_id") },
       stableConstraints: (table: Record<string, ExtraConfigColumn>) =>
-        Arr.map(Arr.filter([table.wikidataId], P.isNotUndefined), (column) =>
+        Array.map(Array.filter([table.wikidataId], Predicate.isNotUndefined), (column) =>
           unique("person_wikidata_id_unique").on(column),
         ),
     },

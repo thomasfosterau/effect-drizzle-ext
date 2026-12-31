@@ -52,6 +52,7 @@ const scratchChain = Effect.fn("scratchChain")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped();
   yield* copyFixtureChain(FIXTURE_MIGRATIONS, dir);
+
   return dir;
 });
 
@@ -573,6 +574,7 @@ describe("generateExtrasMigration", () => {
             command,
             cwd: PACKAGE_DIR,
           });
+
           return {
             drift,
             written: written.value,
@@ -629,6 +631,7 @@ describe("generateExtrasMigration", () => {
               cwd: PACKAGE_DIR,
             }),
           );
+
           return { error, same: (yield* fs.readDirectory(dir)).length === before.length };
         }),
       );
@@ -662,6 +665,7 @@ describe("generateExtrasMigration", () => {
           yield* generate({ domains: [email] }, "email");
           const renamedExtras = { domains: [{ ...email, name: "mail" }] };
           const written = yield* generate(renamedExtras, "rename", [["domain", "email", "mail"]]);
+
           return {
             written,
             dirName: Option.map(written, (migration) => path.basename(migration.dir)),
@@ -722,6 +726,7 @@ describe("generateExtrasMigration", () => {
             name: "retype",
             recordOnly: true,
           });
+
           assert(Option.isSome(written));
           return {
             refused,
@@ -811,11 +816,12 @@ describe("generateMigrations", () => {
             command,
             cwd: PACKAGE_DIR,
           });
+
           return {
             before: path.basename(written.before.value.dir),
             after: path.basename(written.after.value.dir),
             again,
-            names: (yield* readMigrations(dir)).map((m) => m.name),
+            names: (yield* readMigrations(dir)).map((migration) => migration.name),
             recorded: yield* readExtrasState(dir),
             drift: yield* checkExtrasDrift({ extras, migrationsDir: dir }),
             schemaDrift: yield* checkMigrationDrift({ schema: fixtureSchema, migrationsDir: dir }),

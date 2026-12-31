@@ -10,8 +10,8 @@
 import { assert, describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type { InferSelectModel } from "drizzle-orm";
 import { getTableConfig, getViewConfig, PgDialect, type PgTable } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
 import * as Order from "effect/Order";
@@ -35,7 +35,7 @@ import {
 
 /** A key the fixture itself declares, so absence means the fixture is wrong. */
 const declared = <A>(record: Readonly<Record<string, A>>, key: string): A =>
-  Option.getOrElse(R.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
+  Option.getOrElse(Record.get(record, key), () => assert.fail(`no "${key}" in the fixture`));
 
 const app = pgSchema("app");
 
@@ -99,19 +99,19 @@ describe("makeSubtypeTables", () => {
     expect(stableCfg.name).toBe("widget");
     expect(versionCfg.name).toBe("widget_version");
     expect(
-      Arr.sort(
-        stableCfg.columns.map((c) => c.name),
+      Array.sort(
+        stableCfg.columns.map((column) => column.name),
         Order.String,
       ),
     ).toEqual(["id", "type"]);
     expect(
-      Arr.sort(
-        versionCfg.columns.map((c) => c.name),
+      Array.sort(
+        versionCfg.columns.map((column) => column.name),
         Order.String,
       ),
     ).toEqual(["id", "label", "version"]);
     // stable `type` is nullable without a discriminator
-    expect(stableCfg.columns.find((c) => c.name === "type")?.notNull).toBe(false);
+    expect(stableCfg.columns.find((column) => column.name === "type")?.notNull).toBe(false);
     // primary key + parent-version FK
     expect(versionCfg.primaryKeys[0]?.getName()).toBe("widget_version_pkey");
     expect(
@@ -137,23 +137,29 @@ describe("makeSubtypeTables", () => {
       versionDefault: 0n,
       columns: { label: text("label") },
       discriminator: { parent: { id: entity.id, type: entity.type }, refinable: true },
-      extraConstraints: (t) => [unique("gadget_version_label_unique").on(declared(t, "label"))],
+      extraConstraints: (target) => [
+        unique("gadget_version_label_unique").on(declared(target, "label")),
+      ],
     });
     const stableCfg = getTableConfig(stable);
     const versionCfg = getTableConfig(version);
     // discriminator makes `type` NOT NULL and appends the injected constraints
-    expect(stableCfg.columns.find((c) => c.name === "type")?.notNull).toBe(true);
-    expect(stableCfg.uniqueConstraints.some((u) => u.getName() === "gadget_id_type_unique")).toBe(
-      true,
-    );
+    expect(stableCfg.columns.find((column) => column.name === "type")?.notNull).toBe(true);
+    expect(
+      stableCfg.uniqueConstraints.some(
+        (uniqueConstraint) => uniqueConstraint.getName() === "gadget_id_type_unique",
+      ),
+    ).toBe(true);
     // version default + canonical constraint names + extra constraint
-    expect(versionCfg.columns.find((c) => c.name === "version")?.hasDefault).toBe(true);
+    expect(versionCfg.columns.find((column) => column.name === "version")?.hasDefault).toBe(true);
     expect(versionCfg.primaryKeys[0]?.getName()).toBe("gadget_version_pkey");
     expect(
       versionCfg.foreignKeys.some((fk) => fk.getName() === "gadget_version_entity_version_fk"),
     ).toBe(true);
     expect(
-      versionCfg.uniqueConstraints.some((u) => u.getName() === "gadget_version_label_unique"),
+      versionCfg.uniqueConstraints.some(
+        (uniqueConstraint) => uniqueConstraint.getName() === "gadget_version_label_unique",
+      ),
     ).toBe(true);
   });
 
@@ -211,15 +217,13 @@ describe("makeSubtypeTables", () => {
       columns: {},
       discriminator: { parent: { id: entity.id, type: entity.type } },
       stableColumns: { serial: text("serial").notNull() },
-      stableConstraints: (t) => [unique("cog_serial_unique").on(declared(t, "serial"))],
+      stableConstraints: (target) => [unique("cog_serial_unique").on(declared(target, "serial"))],
     });
     const stableCfg = getTableConfig(stable);
-    expect(stableCfg.columns.map((c) => c.name)).toEqual(["id", "type", "serial"]);
-    expect(stableCfg.uniqueConstraints.map((u) => u.getName())).toEqual([
-      "cog_id_type_unique",
-      "cog_parent_ref",
-      "cog_serial_unique",
-    ]);
+    expect(stableCfg.columns.map((column) => column.name)).toEqual(["id", "type", "serial"]);
+    expect(
+      stableCfg.uniqueConstraints.map((uniqueConstraint) => uniqueConstraint.getName()),
+    ).toEqual(["cog_id_type_unique", "cog_parent_ref", "cog_serial_unique"]);
     // `type` stays `string | null` in the type, as `SubtypeStableColumnBuilders`
     // explains; the stable columns keep their own nullability.
     expectTypeOf<typeof stable.$inferSelect>().toEqualTypeOf<{
@@ -236,11 +240,13 @@ describe("makeSubtypeTables", () => {
       parentVersion: entityVersion,
       columns: {},
       stableColumns: { serial: text("serial") },
-      stableConstraints: (t) => [unique("pin_serial_unique").on(declared(t, "serial"))],
+      stableConstraints: (target) => [unique("pin_serial_unique").on(declared(target, "serial"))],
     });
-    expect(getTableConfig(stable).uniqueConstraints.map((u) => u.getName())).toEqual([
-      "pin_serial_unique",
-    ]);
+    expect(
+      getTableConfig(stable).uniqueConstraints.map((uniqueConstraint) =>
+        uniqueConstraint.getName(),
+      ),
+    ).toEqual(["pin_serial_unique"]);
   });
 });
 
@@ -252,8 +258,8 @@ const rendered = (view: Parameters<typeof getViewConfig>[0]): string => {
 
 /** A view's joins in order, each as `<kind> <table>[ <alias>]`. */
 const joinsOf = (view: Parameters<typeof getViewConfig>[0]): ReadonlyArray<string> =>
-  Arr.map(
-    Array.from(rendered(view).matchAll(/(inner|left) join "app"\."(\w+)"( "\w+")?/g)),
+  Array.map(
+    globalThis.Array.from(rendered(view).matchAll(/(inner|left) join "app"\."(\w+)"( "\w+")?/g)),
     ([, kind, table, alias]) =>
       `${kind} ${table}${alias === undefined ? "" : alias.replaceAll('"', "")}`,
   );
@@ -469,7 +475,7 @@ describe("versionTimestamps", () => {
   });
 
   it("falls back to the current timestamp for a view with no birth-row merge", () => {
-    Arr.forEach([undefined, null], (createdAt) => {
+    Array.forEach([undefined, null], (createdAt) => {
       const pair = versionTimestamps({ timestamp: DateTime.toDateUtc(edited), createdAt });
       expect(DateTime.Equivalence(pair.createdAt, edited)).toBe(true);
       expect(DateTime.Equivalence(pair.updatedAt, edited)).toBe(true);

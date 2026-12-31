@@ -17,7 +17,7 @@ import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { it } from "@effect/vitest";
@@ -116,7 +116,7 @@ describe("resolveDatabaseSource", () => {
         probe,
       );
       expect(source._tag).toBe("Explicit");
-      assert(P.isTagged(source, "Explicit"), "expected an Explicit source");
+      assert(Predicate.isTagged(source, "Explicit"), "expected an Explicit source");
       expect(Redacted.value(source.url)).toBe("postgresql://explicit@db.example/test");
       expect(asked).toEqual([]);
     }),
@@ -128,7 +128,7 @@ describe("resolveDatabaseSource", () => {
       Effect.gen(function* () {
         const { probe } = probeAnswering(false);
         const only = yield* resolve({ DATABASE_URL: "postgresql://only@db.example/app" }, probe);
-        expect(P.isTagged(only, "Explicit") && Redacted.value(only.url)).toBe(
+        expect(Predicate.isTagged(only, "Explicit") && Redacted.value(only.url)).toBe(
           "postgresql://only@db.example/app",
         );
         const both = yield* resolve(
@@ -138,7 +138,7 @@ describe("resolveDatabaseSource", () => {
           },
           probe,
         );
-        expect(P.isTagged(both, "Explicit") && Redacted.value(both.url)).toBe(
+        expect(Predicate.isTagged(both, "Explicit") && Redacted.value(both.url)).toBe(
           "postgresql://test@db.example/test",
         );
       }),
@@ -154,7 +154,7 @@ describe("resolveDatabaseSource", () => {
           probe,
         );
         expect(asked).toEqual(["postgresql://postgres@localhost:5434/postgres"]);
-        assert(P.isTagged(source, "LocalServer"), "expected a LocalServer source");
+        assert(Predicate.isTagged(source, "LocalServer"), "expected a LocalServer source");
         expect(Redacted.value(source.adminUrl)).toBe(
           "postgresql://postgres@localhost:5434/postgres",
         );
@@ -242,7 +242,7 @@ describe("resolveDatabaseSource", () => {
         dbNamePrefix: "app",
         image: IMAGE,
       }).pipe(withEnv({ DATABASE_URL: "postgresql://provider@db.example/app" }));
-      expect(P.isTagged(source, "Explicit") && Redacted.value(source.url)).toBe(
+      expect(Predicate.isTagged(source, "Explicit") && Redacted.value(source.url)).toBe(
         "postgresql://legacy@db.example/app",
       );
     }),

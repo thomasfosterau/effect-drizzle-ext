@@ -32,7 +32,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import {
@@ -220,7 +220,7 @@ const makeFake = (options: {
     with: noop,
     $count: noop,
     transaction: <A, E, R>(
-      f: (tx: FakeHandle) => Effect.Effect<A, E, R>,
+      transform: (tx: FakeHandle) => Effect.Effect<A, E, R>,
     ): Effect.Effect<A, E | SqlError, R> =>
       Effect.suspend(() => {
         if (openBoundaries === 0) {
@@ -240,7 +240,7 @@ const makeFake = (options: {
         // callback — identity is what the "inner is not the outer" assertions
         // turn on.
         return Effect.flatMap(
-          Effect.exit(f(makeHandle())),
+          Effect.exit(transform(makeHandle())),
           (exit): Effect.Effect<A, E | SqlError> => {
             openBoundaries -= 1;
             events.push(Exit.isSuccess(exit) ? `commit:${level}` : `rollback:${level}`);
@@ -306,7 +306,7 @@ describe("runInTestTransaction", () => {
       const opensTransactions = yield* Effect.promise(() =>
         runInTestTransaction(
           fake.runtime,
-          Effect.map(services.CurrentTransaction, (tx) => P.isFunction(tx.transaction)),
+          Effect.map(services.CurrentTransaction, (tx) => Predicate.isFunction(tx.transaction)),
         ),
       );
 
@@ -474,6 +474,7 @@ describe("attemptInSavepoint", () => {
             );
             // The enclosing transaction is still usable — that is the point.
             const accepted = yield* attemptInSavepoint(Effect.succeed("ok"));
+
             return { rejected: rejected._tag, accepted: accepted._tag };
           }),
         ),

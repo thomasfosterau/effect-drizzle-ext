@@ -21,7 +21,7 @@ import {
   catchUniqueViolation,
   type UniqueViolation,
 } from "@thomasfosterau/effect-drizzle-ext/Errors";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -132,7 +132,8 @@ export const makeVersionedRow = <T extends PgTable, I, Relations extends AnyRela
       .from(config.table)
       .where(eq(id, key))
       .limit(1);
-    return Arr.head(rows);
+
+    return Array.head(rows);
   });
 
   /** Why a guarded write matched no row: an unknown id, or a moved version. */
@@ -140,7 +141,7 @@ export const makeVersionedRow = <T extends PgTable, I, Relations extends AnyRela
     const tx = yield* CurrentTransaction;
     const rows = yield* tx.select({ version }).from(table).where(eq(id, key)).limit(1);
     const found = yield* Effect.orDie(decodeWritten(rows));
-    return yield* Option.match(Arr.head(found), {
+    return yield* Option.match(Array.head(found), {
       onNone: () => Effect.fail(new NodeNotFound({ type, id: key })),
       onSome: (row) =>
         Effect.fail(new StaleVersion({ type, id: key, expected, current: row.version })),
@@ -159,7 +160,7 @@ export const makeVersionedRow = <T extends PgTable, I, Relations extends AnyRela
     expected: Option.Option<bigint>,
     found: ReadonlyArray<{ readonly version: bigint }>,
   ) =>
-    Option.match(Arr.head(found), {
+    Option.match(Array.head(found), {
       onNone: () =>
         Option.match(expected, {
           onNone: () => Effect.fail(new NodeNotFound({ type, id: key })),
@@ -183,6 +184,7 @@ export const makeVersionedRow = <T extends PgTable, I, Relations extends AnyRela
                 : Effect.fail(violation),
           ),
         );
+
       return { id: key, version: 0n };
     }),
     update: Effect.fn(`${type}.update`)(function* (input) {

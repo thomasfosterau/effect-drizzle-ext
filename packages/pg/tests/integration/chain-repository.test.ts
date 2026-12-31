@@ -46,6 +46,7 @@ const liveVersion = Effect.fn("chainRepository.liveVersion")(function* () {
     .select({ version: bookLiveView.version, title: bookLiveView.title })
     .from(bookLiveView)
     .where(eq(bookLiveView.id, BOOK));
+
   return rows;
 });
 

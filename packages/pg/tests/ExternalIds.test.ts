@@ -29,18 +29,24 @@ describe("externalIdColumns / makeExternalIdTable", () => {
         externalIdConstraints("authority_id"),
       ),
     );
-    expect(config.columns.map((c) => [c.name, c.notNull])).toEqual([
+    expect(config.columns.map((column) => [column.name, column.notNull])).toEqual([
       ["authority", true],
       ["external_id", true],
       ["node_id", true],
       ["baseline", false],
     ]);
-    expect(config.primaryKeys.map((k) => [k.getName(), k.columns.map((c) => c.name)])).toEqual([
-      ["authority_id_pkey", ["authority", "external_id"]],
-    ]);
-    expect(config.uniqueConstraints.map((u) => [u.name, u.columns.map((c) => c.name)])).toEqual([
-      ["authority_id_node", ["node_id", "authority"]],
-    ]);
+    expect(
+      config.primaryKeys.map((primaryKey) => [
+        primaryKey.getName(),
+        primaryKey.columns.map((column) => column.name),
+      ]),
+    ).toEqual([["authority_id_pkey", ["authority", "external_id"]]]);
+    expect(
+      config.uniqueConstraints.map((uniqueConstraint) => [
+        uniqueConstraint.name,
+        uniqueConstraint.columns.map((column) => column.name),
+      ]),
+    ).toEqual([["authority_id_node", ["node_id", "authority"]]]);
     expect(config.foreignKeys).toHaveLength(1);
     expect(config.foreignKeys[0]?.onDelete).toBe("cascade");
   });

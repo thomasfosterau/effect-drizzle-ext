@@ -9,7 +9,7 @@
  */
 import type { EncodingError } from "effect/encoding";
 import { Hex } from "effect/encoding";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { customType, timestamp } from "drizzle-orm/pg-core";
@@ -79,7 +79,7 @@ export const jsonbSchema =
         return encodeJsonText(encode(value));
       },
       fromDriver(value) {
-        return decode(parseText && P.isString(value) ? decodeJsonText(value) : value);
+        return decode(parseText && Predicate.isString(value) ? decodeJsonText(value) : value);
       },
     })(name);
   };

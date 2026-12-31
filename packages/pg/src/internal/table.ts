@@ -9,7 +9,7 @@ import { getTableColumns, getTableName } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 
 /** The query failure a Drizzle `CurrentTransaction` reports. */
 export type QueryError<Tx> = Tx extends {
@@ -27,7 +27,7 @@ export type QueryError<Tx> = Tx extends {
 export const columnOf =
   (constructor: string, builder: string) =>
   (table: PgTable, key: string): AnyPgColumn =>
-    Option.getOrElse(R.get(getTableColumns(table), key), () => {
+    Option.getOrElse(Record.get(getTableColumns(table), key), () => {
       throw new DerivationError({
         message: `${constructor}: table "${getTableName(table)}" has no "${key}" column; was it built from ${builder}()?`,
       });

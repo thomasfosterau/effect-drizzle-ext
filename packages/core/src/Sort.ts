@@ -9,12 +9,12 @@
 import { asc, desc, getColumns, is, SQL } from "drizzle-orm";
 import type { Table, View } from "drizzle-orm";
 import { PgColumn } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
 /**
@@ -67,7 +67,7 @@ export class UnsupportedSortError extends Schema.TaggedError<UnsupportedSortErro
   }
 
   override get message(): string {
-    return `unsupported.sort-field: ${this.field}. Sortable fields: ${Arr.match(this.allowed, {
+    return `unsupported.sort-field: ${this.field}. Sortable fields: ${Array.match(this.allowed, {
       onEmpty: () => "(none)",
       onNonEmpty: (allowed) => allowed.join(", "),
     })}`;
@@ -116,7 +116,7 @@ const SORTABLE_BASE_TYPES: HashSet.HashSet<string> = HashSet.make(
 );
 
 const isSortableColumn = (term: OrderTerm): boolean => {
-  if (!P.hasProperty(term, "dataType") || !P.isString(term.dataType)) return false;
+  if (!Predicate.hasProperty(term, "dataType") || !Predicate.isString(term.dataType)) return false;
   if (term.dataType === "object date") return true;
   return HashSet.has(SORTABLE_BASE_TYPES, term.dataType.split(" ")[0] ?? "");
 };
@@ -162,13 +162,15 @@ const isOrderTerm = (value: unknown): value is OrderTerm =>
 const deriveSortable = (relation: Table | View, names: ResolvedNames): SortableColumns => {
   // `getColumns`' conditional return type doesn't resolve for the
   // `Table | View` union, so each entry is narrowed by the guard instead.
-  const columns: SortableColumns = R.filter(getColumns(relation), isOrderTerm);
-  const published = Arr.filter(R.toEntries(columns), ([key, term]) => admits(names, key, term));
-  const renamed = Arr.flatMap(R.toEntries(names.renamed), ([name, key]) => {
+  const columns: SortableColumns = Record.filter(getColumns(relation), isOrderTerm);
+  const published = Array.filter(Record.toEntries(columns), ([key, term]) =>
+    admits(names, key, term),
+  );
+  const renamed = Array.flatMap(Record.toEntries(names.renamed), ([name, key]) => {
     const term = columns[key];
     return term === undefined ? [] : [[name, term] as const];
   });
-  return R.fromEntries([...published, ...renamed]);
+  return Record.fromEntries([...published, ...renamed]);
 };
 
 /**
@@ -253,7 +255,7 @@ export const resolveSortOrder = (
 ): Effect.Effect<ReadonlyArray<OrderTerm>, UnsupportedSortError> =>
   Effect.suspend(() => {
     const idColumn = options.view.id;
-    return Arr.match(options.sort ?? [], {
+    return Array.match(options.sort ?? [], {
       onEmpty: (): Effect.Effect<ReadonlyArray<OrderTerm>, UnsupportedSortError> => {
         const fallback = options.fallback ?? [];
         if (endsInIdColumn(fallback, idColumn)) return Effect.succeed(fallback);
@@ -269,27 +271,27 @@ export const resolveSortOrder = (
           return Effect.fail(
             new UnsupportedSortError({
               field: unsupported.field,
-              allowed: R.keys(sortable).toSorted(),
+              allowed: Record.keys(sortable).toSorted(),
             }),
           );
         }
 
         // A repeated field keeps its first occurrence: the later key is dead
         // SQL, and it must not set the tiebreak's direction either.
-        const effective = Arr.dedupeWith(sort, sameField);
+        const effective = Array.dedupeWith(sort, sameField);
         // Every field was checked as an own key of `sortable` above, so no
         // lookup comes back empty.
-        const terms = Arr.getSomes(
-          Arr.map(effective, ({ field, direction }) =>
-            Option.map(R.get(sortable, field), (term) => directed(term, direction)),
+        const terms = Array.getSomes(
+          Array.map(effective, ({ field, direction }) =>
+            Option.map(Record.get(sortable, field), (term) => directed(term, direction)),
           ),
         );
         // A caller who sorted by `id` has already asked for a total order; a
         // second `id` term would be redundant SQL.
         // (Read before `Arr.some`, whose type guard narrows `effective` away
         // in its false branch.)
-        const tiebreak = directed(idColumn, Arr.lastNonEmpty(effective).direction);
-        if (Arr.some(effective, ({ field }) => field === "id")) return Effect.succeed(terms);
+        const tiebreak = directed(idColumn, Array.lastNonEmpty(effective).direction);
+        if (Array.some(effective, ({ field }) => field === "id")) return Effect.succeed(terms);
         return Effect.succeed([...terms, tiebreak]);
       },
     });

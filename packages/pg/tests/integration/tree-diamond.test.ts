@@ -11,7 +11,7 @@
 import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { describe, expect, expectTypeOf } from "vite-plus/test";
 import { makeVersionChain, type ChainRefinement, type ChainRefinements } from "../../src/Chain.ts";
 import { makePgDatabase } from "../../src/PgDatabase.ts";
@@ -48,12 +48,14 @@ const stableTypes = Effect.fn("diamond.stableTypes")(function* () {
        UNION ALL SELECT 'ebook', type FROM ontology.ebook WHERE id = '${ID}'`,
     ),
   );
-  return R.fromEntries(result.rows.map((row) => [row.t, row.type]));
+
+  return Record.fromEntries(result.rows.map((row) => [row.t, row.type]));
 });
 
 /** What each view on the diamond reads for `ID`. */
 const reads = Effect.fn("diamond.reads")(function* () {
   const tx = yield* CurrentTransaction;
+
   return {
     artefact: yield* tx.select().from(artefactView).where(eq(artefactView.id, ID)),
     printed: yield* tx.select().from(printedView).where(eq(printedView.id, ID)),

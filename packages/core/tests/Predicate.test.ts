@@ -32,14 +32,17 @@ const sqlOf = (predicate: Predicate.Predicate<SQLWrapper>) => some(render(predic
 
 describe("Predicate constructors", () => {
   it("simplifies and / or / not", () => {
-    const a = Predicate.eq("title", "a");
+    const value = Predicate.eq("title", "a");
     expect(Predicate.and()).toBe(Predicate.always);
     expect(Predicate.or()).toBe(Predicate.never);
-    expect(Predicate.and(a)).toBe(a);
-    expect(Predicate.and(a, Predicate.never)).toBe(Predicate.never);
-    expect(Predicate.or(a, Predicate.always)).toBe(Predicate.always);
-    expect(Predicate.and(a, Predicate.and(a, a))).toEqual({ _tag: "And", members: [a, a, a] });
-    expect(Predicate.not(Predicate.not(a))).toBe(a);
+    expect(Predicate.and(value)).toBe(value);
+    expect(Predicate.and(value, Predicate.never)).toBe(Predicate.never);
+    expect(Predicate.or(value, Predicate.always)).toBe(Predicate.always);
+    expect(Predicate.and(value, Predicate.and(value, value))).toEqual({
+      _tag: "And",
+      members: [value, value, value],
+    });
+    expect(Predicate.not(Predicate.not(value))).toBe(value);
     expect(Predicate.not(Predicate.always)).toBe(Predicate.never);
     expect(Predicate.not(Predicate.unknown)).toBe(Predicate.unknown);
   });
@@ -51,20 +54,20 @@ describe("Predicate constructors", () => {
     expect(Predicate.lt("publishedAt", invalid)).toBe(Predicate.unknown);
     expect(Predicate.isIn("rank", [])).toBe(Predicate.never);
     expect(Predicate.notIn("rank", [])).toBe(Predicate.always);
-    const many = Array.from({ length: Predicate.MAX_SET_VALUES + 1 }, (_, i) => i);
+    const many = Array.from({ length: Predicate.MAX_SET_VALUES + 1 }, (_, index) => index);
     expect(Predicate.isIn("rank", many)).toBe(Predicate.unknown);
     expect(Predicate.notIn("rank", many)).toBe(Predicate.unknown);
     expect(Predicate.locale([])).toBe(Predicate.never);
   });
 
   it("lists columns and maps sets", () => {
-    const p = Predicate.or(
+    const filterPredicate = Predicate.or(
       Predicate.eq("title", "a"),
       Predicate.not(Predicate.inSet("id", 1)),
       Predicate.isNull("title"),
     );
-    expect(Predicate.columns(p)).toEqual(["title", "id"]);
-    expect(Predicate.mapSets(p, (n) => n + 1)).toEqual(
+    expect(Predicate.columns(filterPredicate)).toEqual(["title", "id"]);
+    expect(Predicate.mapSets(filterPredicate, (count) => count + 1)).toEqual(
       Predicate.or(
         Predicate.eq("title", "a"),
         Predicate.not(Predicate.inSet("id", 2)),
@@ -122,9 +125,9 @@ describe("Where.render", () => {
   });
 
   it("gives a code-point key for string columns only", () => {
-    expect(Option.map(Where.codePointKey(columns.title), (k) => dialect.sqlToQuery(k).sql)).toEqual(
-      Option.some(`("post"."title")::text COLLATE "C"`),
-    );
+    expect(
+      Option.map(Where.codePointKey(columns.title), (key) => dialect.sqlToQuery(key).sql),
+    ).toEqual(Option.some(`("post"."title")::text COLLATE "C"`));
     expect(Option.isNone(Where.codePointKey(columns.rank))).toBe(true);
   });
 });
@@ -136,8 +139,8 @@ describe("Predicate.evaluate", () => {
     member: (set, value) => HashSet.has(set, value),
   };
   const row = { title: "b", rank: 2, publishedAt: instant("2026-01-01T00:00:00Z"), id: null };
-  const check = (p: Predicate.Predicate<HashSet.HashSet<Predicate.Value>>) =>
-    Predicate.evaluate(p, row, context);
+  const check = (filterPredicate: Predicate.Predicate<HashSet.HashSet<Predicate.Value>>) =>
+    Predicate.evaluate(filterPredicate, row, context);
 
   it("compares by code point and across number kinds", () => {
     expect(check(Predicate.gt("title", "B"))).toBe(true);

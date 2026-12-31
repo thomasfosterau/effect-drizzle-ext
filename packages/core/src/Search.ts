@@ -16,10 +16,10 @@ import {
   type PgCustomColumnBuilder,
 } from "drizzle-orm/pg-core";
 import type { ConvertCustomConfig } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 
 /**
  * A `regconfig` column: a text-search configuration (`'english'`). Read it
@@ -78,7 +78,9 @@ const identifier = (name: string, where: string): string => {
  * expression as itself.
  */
 const configSql = (config: Config): SQL =>
-  P.isString(config) ? sql.raw(`'${identifier(config, "Search")}'::regconfig`) : sql`${config}`;
+  Predicate.isString(config)
+    ? sql.raw(`'${identifier(config, "Search")}'::regconfig`)
+    : sql`${config}`;
 
 /**
  * The snowball configurations PostgreSQL has shipped in `pg_catalog` since
@@ -136,7 +138,7 @@ export const configForLanguage = (
 ): SQL => {
   const configs = options.configs ?? SNOWBALL_CONFIGS;
   const fallback = options.fallback ?? "simple";
-  const branches = Arr.map(configs, ([subtag, config]) =>
+  const branches = Array.map(configs, ([subtag, config]) =>
     sql.raw(
       `WHEN '${identifier(subtag, "configForLanguage")}' THEN '${identifier(config, "configForLanguage")}'::regconfig`,
     ),
@@ -156,16 +158,16 @@ export const weightedTsvector = (
   config: Config,
   parts: { readonly [W in Weight]?: SQLWrapper },
 ): SQL => {
-  const present = Arr.flatMap(["A", "B", "C", "D"] as const, (weight) => {
+  const present = Array.flatMap(["A", "B", "C", "D"] as const, (weight) => {
     const text = parts[weight];
     return text === undefined ? [] : [[weight, text] as const];
   });
-  const vectors = Arr.map(
+  const vectors = Array.map(
     present,
     ([weight, text]) =>
       sql`setweight(to_tsvector(${configSql(config)}, coalesce(${text}, '')), ${sql.raw(`'${weight}'`)})`,
   );
-  return Arr.match(vectors, {
+  return Array.match(vectors, {
     onEmpty: () => sql`''::tsvector`,
     onNonEmpty: (nonEmpty) => sql`(${sql.join(nonEmpty, sql` || `)})`,
   });
@@ -185,7 +187,7 @@ export const ftsIndexes = (
   },
 ): ReadonlyArray<IndexBuilder> => [
   index(`${name}_fts_idx`).using("gin", config.vector),
-  ...Arr.map(config.trigram ?? [], (column) =>
+  ...Array.map(config.trigram ?? [], (column) =>
     index(`${name}_${column.name}_trgm_idx`).using("gin", sql`${column} gin_trgm_ops`),
   ),
 ];
@@ -199,7 +201,7 @@ export interface Rank {
   readonly score: SQL;
 }
 
-const blank = (query: string): boolean => Str.isEmpty(Str.trim(query));
+const blank = (query: string): boolean => String.isEmpty(String.trim(query));
 
 /**
  * Full text: `vector @@ websearch_to_tsquery(config, query)`, scored by
@@ -249,12 +251,12 @@ export const literal = (options: {
   readonly column: SQLWrapper;
   readonly values: ReadonlyArray<string>;
 }): Option.Option<Rank> =>
-  Arr.match(options.values, {
+  Array.match(options.values, {
     onEmpty: () => Option.none(),
     onNonEmpty: (values) =>
       Option.some({
         matches: sql`(${options.column}) && ARRAY[${sql.join(
-          Arr.map(values, (value) => sql`${value}`),
+          Array.map(values, (value) => sql`${value}`),
           sql`, `,
         )}]::text[]`,
         score: sql`1::float8`,
@@ -271,7 +273,7 @@ export const vector = (options: {
   readonly embedding: ReadonlyArray<number>;
   readonly maxDistance?: number;
 }): Option.Option<Rank> => {
-  if (Arr.isReadonlyArrayEmpty(options.embedding)) return Option.none();
+  if (Array.isReadonlyArrayEmpty(options.embedding)) return Option.none();
   const distance = sql`((${options.column}) <=> ${`[${options.embedding.join(",")}]`}::vector)`;
   return Option.some({
     matches:

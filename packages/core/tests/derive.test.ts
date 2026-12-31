@@ -13,9 +13,9 @@
 
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type { ColumnBuilderBase } from "drizzle-orm";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   boolean,
@@ -36,10 +36,10 @@ import {
 } from "../src/Derive.ts";
 
 const builders = {
-  text: (c: string) => text(c),
-  integer: (c: string) => integer(c),
-  boolean: (c: string) => boolean(c),
-  uuid: (c: string) => uuid(c),
+  text: (character: string) => text(character),
+  integer: (character: string) => integer(character),
+  boolean: (character: string) => boolean(character),
+  uuid: (character: string) => uuid(character),
 } satisfies ColumnBuilders<"text" | "integer" | "boolean" | "uuid">;
 
 const owner = pgTable("owner", { id: uuid("id").primaryKey() });
@@ -58,12 +58,14 @@ const columnsOf = (cols: Readonly<Record<string, ColumnBuilderBase>>) =>
 describe("deriveColumnsWith.fromFields", () => {
   it("derives one builder per annotated field, dropping plain ones", () => {
     const derived = deriveColumnsWith(builders).fromFields(widgetFields);
-    expect(Arr.sort(R.keys(derived), Order.String)).toEqual(["active", "name", "size"]);
+    expect(Array.sort(Record.keys(derived), Order.String)).toEqual(["active", "name", "size"]);
   });
 
   it("applies notNull and default from the annotation", () => {
     const derived = deriveColumnsWith(builders).fromFields(widgetFields);
-    const byName = R.fromEntries(columnsOf(derived).map((c) => [c.name, c]));
+    const byName = Record.fromEntries(
+      columnsOf(derived).map((pgColumn) => [pgColumn.name, pgColumn]),
+    );
     expect(byName.name?.notNull).toBe(true);
     expect(byName.size?.notNull).toBe(false);
     expect(byName.size?.hasDefault).toBe(true);
@@ -93,7 +95,9 @@ describe("deriveColumnsWith.fromFields", () => {
     expectTypeOf<NonNullable<Insert["size"]>>().toEqualTypeOf<number>();
     // A default doesn't change the select type.
     expectTypeOf<(typeof table.$inferSelect)["kind"]>().toEqualTypeOf<string>();
-    expect(getTableConfig(table).columns.find((c) => c.name === "kind")?.hasDefault).toBe(true);
+    expect(getTableConfig(table).columns.find((column) => column.name === "kind")?.hasDefault).toBe(
+      true,
+    );
   });
 
   it("peels the optional / NullOr wrappers a field applies", () => {
@@ -102,7 +106,7 @@ describe("deriveColumnsWith.fromFields", () => {
         dbColumn(Schema.NullOr(Schema.String), { column: "label", pg: "text", notNull: false }),
       ),
     });
-    expect(columnsOf(derived).map((c) => c.name)).toEqual(["label"]);
+    expect(columnsOf(derived).map((pgColumn) => pgColumn.name)).toEqual(["label"]);
   });
 
   it("resolves a foreign-key reference via the resolveReference hook", () => {
@@ -120,10 +124,12 @@ describe("deriveColumnsWith.fromFields", () => {
         return () => owner.id;
       },
     });
-    expect(columnsOf(derive.fromFields(fkFields)).map((c) => c.name)).toContain("owner_id");
+    expect(columnsOf(derive.fromFields(fkFields)).map((pgColumn) => pgColumn.name)).toContain(
+      "owner_id",
+    );
     const config = getTableConfig(pgTable("gadget", derive.fromFields(fkFields)));
     expect(config.foreignKeys.length).toBe(1);
-    expect(Arr.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
+    expect(Array.getUnsafe(config.foreignKeys, 0).onDelete).toBe("cascade");
   });
 
   it("throws a DerivationError when a column names a kind the registry has no builder for", () => {
@@ -161,8 +167,8 @@ describe("deriveColumnsWith.fromMeta", () => {
       title: { column: "title", pg: "text", notNull: true },
     });
     const columns = columnsOf(derived);
-    expect(columns.map((c) => c.name)).toEqual(["title"]);
-    expect(Arr.getUnsafe(columns, 0).notNull).toBe(true);
+    expect(columns.map((column) => column.name)).toEqual(["title"]);
+    expect(Array.getUnsafe(columns, 0).notNull).toBe(true);
   });
 
   it("shares the failure modes with fromFields", () => {
@@ -222,7 +228,7 @@ describe("deriveFieldCheckConstraints", () => {
   };
 
   it("emits one CHECK per bounded column with the canonical name, honouring checkName", () => {
-    expect(checksOf().map((c) => c.name)).toEqual([
+    expect(checksOf().map((check) => check.name)).toEqual([
       "bounded_widget_count_non_negative",
       "bounded_widget_year_range",
       "bounded_widget_ceiling_max",
@@ -234,18 +240,18 @@ describe("deriveFieldCheckConstraints", () => {
 
   it("guards nullable columns with IS NULL OR and renders the bound expressions", () => {
     const dialect = new PgDialect();
-    const rendered = checksOf().map((c) => dialect.sqlToQuery(c.value).sql);
-    const t = '"bounded_widget"';
-    expect(rendered[0]).toBe(`${t}."count" IS NULL OR ${t}."count" >= 0`);
-    expect(rendered[1]).toBe(`${t}."year" BETWEEN -4000 AND 2100`);
-    expect(rendered[2]).toBe(`${t}."ceiling" IS NULL OR ${t}."ceiling" <= 10`);
-    expect(rendered[3]).toBe(`${t}."floor" >= 1`);
-    expect(rendered[4]).toBe(`${t}."strict" > 0 AND ${t}."strict" < 100`);
+    const rendered = checksOf().map((check) => dialect.sqlToQuery(check.value).sql);
+    const target = '"bounded_widget"';
+    expect(rendered[0]).toBe(`${target}."count" IS NULL OR ${target}."count" >= 0`);
+    expect(rendered[1]).toBe(`${target}."year" BETWEEN -4000 AND 2100`);
+    expect(rendered[2]).toBe(`${target}."ceiling" IS NULL OR ${target}."ceiling" <= 10`);
+    expect(rendered[3]).toBe(`${target}."floor" >= 1`);
+    expect(rendered[4]).toBe(`${target}."strict" > 0 AND ${target}."strict" < 100`);
   });
 
   it("inlines the bound numbers rather than binding them as parameters", () => {
     const dialect = new PgDialect();
-    expect(dialect.sqlToQuery(Arr.getUnsafe(checksOf(), 1).value).params).toEqual([]);
+    expect(dialect.sqlToQuery(Array.getUnsafe(checksOf(), 1).value).params).toEqual([]);
   });
 
   it("throws a DerivationError when a bounded attribute has no column on the table", () => {
@@ -268,7 +274,10 @@ describe("deriveFieldCheckConstraints over Schema.OptionFromNullOr", () => {
       deriveFieldCheckConstraints(fields, "rated"),
     );
     const dialect = new PgDialect();
-    return getTableConfig(table).checks.map((c) => [c.name, dialect.sqlToQuery(c.value).sql]);
+    return getTableConfig(table).checks.map((check) => [
+      check.name,
+      dialect.sqlToQuery(check.value).sql,
+    ]);
   };
 
   it("derives the CHECK the NullOr spelling derives, so switching needs no migration", () => {
@@ -306,13 +315,16 @@ describe("deriveFieldCheckConstraints over Schema.Int", () => {
       deriveFieldCheckConstraints(intFields, "int_widget"),
     );
     const dialect = new PgDialect();
-    const t = '"int_widget"';
+    const target = '"int_widget"';
     expect(
-      getTableConfig(table).checks.map((c) => [c.name, dialect.sqlToQuery(c.value).sql]),
+      getTableConfig(table).checks.map((check) => [
+        check.name,
+        dialect.sqlToQuery(check.value).sql,
+      ]),
     ).toEqual([
-      ["int_widget_count_non_negative", `${t}."count" >= 0`],
-      ["int_widget_width_range", `${t}."width" > 0 AND ${t}."width" <= 2147483647`],
-      ["int_widget_rank_range", `${t}."rank" BETWEEN 1 AND 10`],
+      ["int_widget_count_non_negative", `${target}."count" >= 0`],
+      ["int_widget_width_range", `${target}."width" > 0 AND ${target}."width" <= 2147483647`],
+      ["int_widget_rank_range", `${target}."rank" BETWEEN 1 AND 10`],
     ]);
   });
 });
@@ -337,8 +349,8 @@ describe("deriveCheckConstraintsFrom", () => {
       ),
     );
     const checks = getTableConfig(table).checks;
-    expect(checks.map((c) => c.name)).toEqual(["gauge_reading_min"]);
-    expect(new PgDialect().sqlToQuery(Arr.getUnsafe(checks, 0).value).sql).toBe(
+    expect(checks.map((check) => check.name)).toEqual(["gauge_reading_min"]);
+    expect(new PgDialect().sqlToQuery(Array.getUnsafe(checks, 0).value).sql).toBe(
       '"gauge"."reading" > 5',
     );
   });
@@ -362,9 +374,9 @@ describe("deriveCheckConstraintsFrom over overlapping bounds", () => {
       deriveFieldCheckConstraints(fields, "overlap"),
     );
     const checks = getTableConfig(table).checks;
-    expect(checks.map((c) => [c.name, new PgDialect().sqlToQuery(c.value).sql])).toEqual([
-      ["overlap_score_range", '"overlap"."score" > 0 AND "overlap"."score" <= 10'],
-    ]);
+    expect(
+      checks.map((check) => [check.name, new PgDialect().sqlToQuery(check.value).sql]),
+    ).toEqual([["overlap_score_range", '"overlap"."score" > 0 AND "overlap"."score" <= 10']]);
   });
 
   it("narrows hand-written bounds that hold both forms on one side", () => {
@@ -384,7 +396,7 @@ describe("deriveCheckConstraintsFrom over overlapping bounds", () => {
       ),
     );
     expect(
-      new PgDialect().sqlToQuery(Arr.getUnsafe(getTableConfig(table).checks, 0).value).sql,
+      new PgDialect().sqlToQuery(Array.getUnsafe(getTableConfig(table).checks, 0).value).sql,
     ).toBe('"gauge"."reading" BETWEEN 5 AND 9');
   });
 });

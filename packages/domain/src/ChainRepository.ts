@@ -117,6 +117,7 @@ export const layer = <
           decodeStored(fromRow(snapshot, id)),
           storedStateInvalid(aggregate.name, key),
         );
+
         return Option.some({ state, version: head.value.version });
       }),
     );
