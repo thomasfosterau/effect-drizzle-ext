@@ -8,6 +8,9 @@
 /** An aggregate's repository on one leaf of a version chain. */
 export * as ChainRepository from "./ChainRepository.ts";
 
+/** The tables effect-domain's `SqlDomainStore` keeps an Alchemy Domain model's records in. */
+export * as DomainStore from "./DomainStore.ts";
+
 /** A rooted aggregate's repository over its ontology tree: refinement as a chain move, open statements as documents. */
 export * as InstanceRepository from "./InstanceRepository.ts";
 

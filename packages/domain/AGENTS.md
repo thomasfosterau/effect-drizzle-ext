@@ -15,6 +15,8 @@ May import from `packages/core` and `packages/pg` (`.fallowrc.json` zone `domain
 - **The derived tree is DDL**: changing `OntologyTree.spec` (level names, the statements column, the locale level's columns) changes the tables every consumer migrates.
 - **`Reads` agrees with `Read.evaluate`** (`READ-001`, effect-domain's): every read reads its type's leaf view, never a base table but the identity and keyed tables, and `tests/integration/reads.test.ts` runs effect-domain's `Testing.verifyReads` with computed fields in SQL and in memory. A new kernel read feature adds its SQL here when that suite gains a case.
 
+- **`DomainStore.makeTables` mirrors `SqlDomainStore.createTables`** in effect-domain: the same names, columns and keys. The store's queries stay the kernel's, on the database's own `PgClient`; nothing here reimplements them.
+
 ## Tests
 
 `tests/ports.test.ts` runs the ports over in-memory fakes; `tests/integration/` runs them on PostgreSQL in the shared integration database, under this package's own `domain` and `reads` schemas (`tests/fixtures/`, regenerated with `vp exec drizzle-kit generate --config tests/fixtures/drizzle.config.ts --name <slug>` from this package).

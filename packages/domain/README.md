@@ -60,6 +60,21 @@ export const LongWorksLive = Reads.layer(LongWorks, {
 
 Fields are stored in their schema's encoded form (`Schema.OptionFromNullOr` for a nullable column, a struct as `jsonb`, a many relationship as `text[]` or `jsonb`). A type with translatable fields (`FieldRole.translatable`) gets a keyed `locale` level, so its builder registry needs `integer` and `boolean` kinds besides the fields' own.
 
+An [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain) model hosted by effect-domain's `DomainPlatform` (0.3 or later) runs on the same ports, and also keeps its events, command receipts and view snapshots. Export their tables from your schema module and provide effect-domain's own store on the `PgClient` the database is built on, so that it writes in the transactions `Transaction.layer` opens:
+
+```ts
+// schema.ts, migrated with drizzle-kit
+export const domain = pgSchema("domain");
+export const { streams, entries, receipts, consumers } = DomainStore.makeTables({ schema: domain });
+
+// The schema's name goes in the store's prefix.
+const PlatformLive = DomainPlatform.layer([Works]).pipe(
+  Layer.provideMerge(
+    Layer.merge(DomainLive, SqlDomainStore.layer({ prefix: "domain.effect_domain_" })),
+  ),
+);
+```
+
 ## Entries
 
 | Subpath | Contents |
@@ -67,6 +82,7 @@ Fields are stored in their schema's encoded form (`Schema.OptionFromNullOr` for 
 | `.` | Every module below as a namespace. |
 | `./Transaction` | The kernel's `Transaction` over the database's `transact`, with the driver-failure mapping. |
 | `./ChainRepository` | A repository on one leaf of a version chain, mapped by the application's `fromRow` / `toRow`; `load` decodes with the aggregate's `stored` schema. |
+| `./DomainStore` | `makeTables`: the four tables of effect-domain's `SqlDomainStore`, for drizzle-kit to migrate. |
 | `./OntologyTree` | The level tree of an aggregate declared on an ontology's root type: a level per type, the open statements column on the root's, a keyed `locale` level for translatable fields. |
 | `./InstanceRepository` | That aggregate's repository over the tree's chains: refinement is a chain move, open statements a document, locales the keyed `locale` level. |
 | `./Reads` | A read's implementation: compiled with core's `./Compile` over the leaf views, relationships as `EXISTS`, translatable fields in the preferred locale. |
