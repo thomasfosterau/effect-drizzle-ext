@@ -6,7 +6,16 @@
  *
  * @module DomainStore
  */
-import { integer, jsonb, pgTable, primaryKey, text, type PgSchema } from "drizzle-orm/pg-core";
+import {
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  type PgSchema,
+  type PgTable,
+  type PgTableFn,
+} from "drizzle-orm/pg-core";
 
 /**
  * Where the tables live.
@@ -44,7 +53,7 @@ const address = () => ({
  * ```
  */
 export const makeTables = ({ schema, prefix = "effect_domain_" }: Options = {}) => {
-  const table = schema?.table ?? pgTable;
+  const table: PgTableFn<PgTable["_"]["schema"]> = schema?.table ?? pgTable;
 
   return {
     /** Each instance's and view's version, and a view's snapshot. */
