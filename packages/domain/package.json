@@ -32,6 +32,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ChainRepository": "./src/ChainRepository.ts",
+    "./DomainStore": "./src/DomainStore.ts",
     "./InstanceRepository": "./src/InstanceRepository.ts",
     "./OntologyTree": "./src/OntologyTree.ts",
     "./Outbox": "./src/Outbox.ts",
@@ -47,6 +48,10 @@
       "./ChainRepository": {
         "types": "./dist/ChainRepository.d.ts",
         "default": "./dist/ChainRepository.js"
+      },
+      "./DomainStore": {
+        "types": "./dist/DomainStore.d.ts",
+        "default": "./dist/DomainStore.js"
       },
       "./InstanceRepository": {
         "types": "./dist/InstanceRepository.d.ts",
