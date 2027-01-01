@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-drizzle-ext-pg
 
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-drizzle-ext@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes

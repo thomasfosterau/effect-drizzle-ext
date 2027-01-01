@@ -1,5 +1,18 @@
 # @thomasfosterau/effect-drizzle-ext-domain
 
+## 0.15.0
+
+### Minor Changes
+
+- [#380](https://github.com/thomasfosterau/effect-drizzle-ext/pull/380) [`3e9a663`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/3e9a663fe13d683de16a03a97b15e6d4aaa64129) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DomainStore.makeTables`: the four tables that effect-domain's `SqlDomainStore` keeps an Alchemy Domain model's events, command receipts and view snapshots in, as Drizzle tables for drizzle-kit to migrate. effect-domain's store then runs on the database's own `PgClient`, in the transaction `Transaction.layer` opens.
+
+### Patch Changes
+
+- [#378](https://github.com/thomasfosterau/effect-drizzle-ext/pull/378) [`e2932b5`](https://github.com/thomasfosterau/effect-drizzle-ext/commit/e2932b518e3fdd739d5b96236de0baf58c268a8b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Accept effect-domain 0.3 as well as 0.2.
+- Updated dependencies []:
+  - @thomasfosterau/effect-drizzle-ext@0.15.0
+  - @thomasfosterau/effect-drizzle-ext-pg@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes
